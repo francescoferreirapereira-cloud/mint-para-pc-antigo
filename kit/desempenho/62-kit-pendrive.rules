@@ -1,0 +1,3 @@
+# Pen drive e HD de fora: no máximo 16 MB esperando na memória. Sem isto o "copiando" acabava com até 256 MB ainda por gravar,
+# e quem puxasse o pen drive naquela hora perdia o arquivo.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", ENV{ID_USB_TYPE}=="disk", ATTR{bdi/max_bytes}="16777216", ATTR{bdi/strict_limit}="1"

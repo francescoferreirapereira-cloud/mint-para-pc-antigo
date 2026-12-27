@@ -1,0 +1,83 @@
+/* Tela de entrada e de bloqueio, no jeito do Windows e na cor escolhida na central.
+   As medidas são fixas de propósito: a foto, o nome e a seta ficam no lugar com qualquer letra. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@import url("cor-padrao.css");
+@import url("file:///var/lib/kit-visual/cor.css");
+
+* { text-shadow: none; -gtk-icon-shadow: none; }
+
+/* cartão */
+#login_window { background-color: @kit_painel; background-image: none; border: 1px solid @kit_borda;
+  border-radius: 28px; box-shadow: none; color: @kit_texto; }
+#login_window label { color: @kit_texto; }
+#login_window frame, #login_window frame > border { background: none; border: none; box-shadow: none; }
+#login_window #content_frame > border { padding: 8px 18px 0 0; }
+
+/* foto grande, redonda, em cima do nome */
+#login_window #user_image_border { margin: 0 -251px 122px 123px; }
+#login_window #user_image { padding: 20px; -gtk-icon-transform: scale(1.5); border: 4px solid @kit_destaque; border-radius: 50%; }
+
+/* nome */
+#login_window #user_combobox { margin-top: 132px; }
+#login_window #user_combobox button { background: none; border: none; box-shadow: none; outline: none; padding: 0; min-height: 40px;
+  font-size: 26px; font-weight: 500; color: @kit_texto; }
+#login_window #user_combobox arrow { color: @kit_texto2; }
+
+/* senha, com a seta de entrar na ponta */
+#login_window #prompt_entry { background-image: none; background-color: @kit_barra; border: 1px solid @kit_borda; border-bottom: 2px solid @kit_destaque;
+  border-radius: 12px; box-shadow: none; color: @kit_texto; caret-color: @kit_texto; font-size: 16px;
+  min-width: 270px; min-height: 45px; padding: 0 50px 0 16px; }
+#login_window #prompt_entry:focus { border-color: @kit_destaque2; }
+#login_window #login_button { background-image: -gtk-icontheme("go-next-symbolic"); background-size: 20px 20px; background-position: center; background-repeat: no-repeat;
+  background-color: @kit_destaque; border: none; box-shadow: none; border-radius: 9px; color: #ffffff;
+  min-width: 40px; min-height: 38px; padding: 0; margin: -55px 23px 17px 0; }
+#login_window #login_button label { font-size: 1px; color: transparent; }
+#login_window #login_button:hover { background-color: @kit_destaque2; }
+#login_window #login_button:focus { outline: 2px solid @kit_texto; outline-offset: -4px; }
+
+/* "Outro...": aparece o botão de cancelar, e a seta continua do tamanho certo */
+#login_window #cancel_button { background-image: none; background-color: @kit_bloco; border: none; box-shadow: none; border-radius: 12px; color: @kit_texto;
+  font-size: 15px; min-height: 36px; padding: 0 20px; margin-left: 18px; }
+#login_window #cancel_button + #login_button { margin-bottom: 53px; }
+
+/* aviso de senha errada: o cartão cresce e a seta continua no lugar */
+#greeter_infobar { background: none; border: none; margin: 0 42px; }
+#greeter_infobar > revealer > box { background-color: #8c1d18; background-image: none; border: none; border-radius: 12px; padding: 0; min-height: 40px; }
+#greeter_infobar label { color: #ffffff; font-size: 13px; }
+#greeter_infobar + #buttonbox_frame #login_button { margin-top: -95px; margin-bottom: 57px; }
+#greeter_infobar + #buttonbox_frame #cancel_button + #login_button { margin-bottom: 93px; }
+
+/* embaixo: hora na esquerda e energia na direita; a sombra deixa a hora legível em cima de foto clara */
+#panel_window, #panel_window #menubar { background-color: transparent; background-image: none; border: none; box-shadow: none; }
+#panel_window #menubar { padding: 0 28px 24px 28px; }
+#panel_window #clock_menuitem, #panel_window #clock_menuitem label { color: #ffffff; font-size: 24px; background: none; }
+#panel_window #clock_menuitem label { text-shadow: 0 1px 3px rgba(0,0,0,0.75), 0 0 14px rgba(0,0,0,0.45); }
+#panel_window #power_menuitem { color: #ffffff; background-color: @kit_painel; border: 1px solid @kit_borda; border-radius: 18px; min-width: 54px; padding: 0;
+  background-image: -gtk-icontheme("system-shutdown-symbolic"); background-size: 24px 24px; background-position: center; background-repeat: no-repeat; }
+#panel_window #power_menuitem image { opacity: 0; }
+#panel_window #power_menuitem:hover { background-color: @kit_destaque; }
+
+/* menus. Os desenhos valem só para o de energia; a lista de pessoas e o menu da senha ficam sem */
+menu { background-color: @kit_painel; background-image: none; border: 1px solid @kit_borda; border-radius: 0; padding: 6px; }
+menu menuitem { color: @kit_texto; margin: 1px 6px; padding: 11px 26px 11px 14px; border-radius: 9px; font-size: 16px; }
+menu menuitem:hover { background-color: @kit_destaque; color: #ffffff; }
+menu menuitem:disabled { opacity: 0.45; }
+menu menuitem accelerator { color: transparent; font-size: 1px; }
+menu:not(.context-menu):not(#gtk-combobox-popup-menu) menuitem { padding-left: 26px; background-repeat: no-repeat; background-position: 14px center; background-size: 18px 18px; }
+menu:not(.context-menu):not(#gtk-combobox-popup-menu) menuitem:nth-child(1) { background-image: -gtk-icontheme("weather-clear-night-symbolic"); }
+menu:not(.context-menu):not(#gtk-combobox-popup-menu) menuitem:nth-child(2) { margin: 0; padding: 0; min-height: 0; font-size: 1px; opacity: 0; } /* hibernar */
+menu:not(.context-menu):not(#gtk-combobox-popup-menu) menuitem:nth-child(3) { background-image: -gtk-icontheme("system-reboot-symbolic"); }
+menu:not(.context-menu):not(#gtk-combobox-popup-menu) menuitem:nth-child(4) { background-image: -gtk-icontheme("system-shutdown-symbolic"); }
+/* a dica repetia o nome em cima do nome: fica do tamanho da ponta do mouse e da cor do cartão */
+tooltip, tooltip * { background: none; background-color: @kit_painel; border: none; box-shadow: none; color: transparent; font-size: 1px; padding: 0; min-width: 0; min-height: 0; }
+
+/* pergunta "tem certeza?" ao reiniciar ou desligar */
+#shutdown_dialog, #restart_dialog { background-color: @kit_painel; background-image: none; border: 1px solid @kit_borda; border-radius: 28px; box-shadow: none; color: @kit_texto; }
+#shutdown_dialog #content_frame, #restart_dialog #content_frame, #shutdown_dialog #buttonbox_frame, #restart_dialog #buttonbox_frame { background: none; border: none; }
+#shutdown_dialog label, #restart_dialog label { color: @kit_texto; font-size: 15px; }
+#shutdown_dialog #content_frame label:nth-child(2), #restart_dialog #content_frame label:nth-child(2) { font-size: 22px; }
+#shutdown_dialog button, #restart_dialog button { background-image: none; background-color: @kit_bloco; border: none; box-shadow: none; border-radius: 12px;
+  color: @kit_texto; font-size: 16px; padding: 10px 24px; }
+#shutdown_dialog #shutdown_button, #restart_dialog #restart_button { background-color: @kit_destaque; }
+#shutdown_dialog #shutdown_button:hover, #restart_dialog #restart_button:hover { background-color: @kit_destaque2; }
+#shutdown_dialog button:focus, #restart_dialog button:focus { outline: 2px solid @kit_texto; outline-offset: -5px; }

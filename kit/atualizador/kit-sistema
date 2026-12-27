@@ -1,0 +1,176 @@
+#!/usr/bin/python3 -I
+"""Parte do sistema das atualizações do kit. A central chama com pkexec, depois da senha.
+
+  kit-sistema PASTA_DO_PACOTE        confere a assinatura e instala as partes do sistema que mudaram
+  kit-sistema --abertura PASTA_DO_PACOTE IMAGEM  põe a imagem que aparece ao ligar; IMAGEM = tirar volta a do Mint
+  kit-sistema --anotar PASTA_DO_KIT  anota o que já está instalado (usado pelo instalar-atualizador.sh)
+
+Roda como administrador, então não confia na pasta da pessoa: lê o pacote uma vez só, confere a assinatura com a
+chave de /etc/kit-notebook, que só o administrador muda, e trabalha numa cópia própria.
+"""
+import fcntl
+import hashlib
+import io
+import json
+import os
+import pwd
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+CHAVE = "/etc/kit-notebook/chave"
+BASE = "/var/lib/kit-notebook"
+FEITO = BASE + "/sistema.json"
+FIXA = "/etc/kit-notebook/abertura-fixa"  # existe: a abertura foi escolhida por quem montou o notebook e não muda pela central
+LIMITE = 8 * 1024 * 1024
+# parte: arquivo que mostra que está instalada, instalador, respostas que contam como certo
+PARTES = {
+    "atualizador": ("/usr/local/sbin/kit-sistema", "instalar-atualizador.sh", (0,)),
+    "desempenho": ("/etc/tmpfiles.d/kit-zswap.conf", "instalar-desempenho.sh", (0,)),
+    "tela-de-bloqueio": ("/etc/lightdm/lightdm-gtk-greeter.conf.d/90-kit-visual.conf", "instalar-bloqueio.sh", (0,)),
+    "seguranca": ("/var/lib/kit-seguranca/estado", "instalar-seguranca.sh", (0, 2)),  # 2 = terminou com aviso
+    "abertura": ("/usr/share/plymouth/themes/kit-abertura/abertura.png", "instalar-abertura.sh", (0,)),  # só se a pessoa escolher
+}
+
+
+def parar(texto):
+    print(texto, flush=True)
+    sys.exit(1)
+
+
+def ler(caminho, limite=LIMITE):
+    with open(caminho, "rb") as arq:
+        dados = arq.read(limite + 1)
+    if len(dados) > limite:
+        parar("Arquivo grande demais. Não mudei nada.")
+    return dados
+
+
+def marca_da_pasta(pasta):
+    """Um número que muda se qualquer arquivo da pasta mudar. O atualizar.py faz a mesma conta em marca_da_parte."""
+    conta = hashlib.sha256()
+    nomes = [os.path.relpath(os.path.join(raiz, nome), pasta) for raiz, _, nomes in os.walk(pasta) for nome in nomes
+             if not raiz.endswith("__pycache__")]
+    for nome in sorted(nomes):
+        with open(os.path.join(pasta, nome), "rb") as arq:
+            conta.update(("%s\0%s\0" % (nome, hashlib.sha256(arq.read()).hexdigest())).encode())
+    return conta.hexdigest()
+
+
+def feito():
+    try:
+        return json.loads(ler(FEITO))
+    except (OSError, ValueError):
+        return {}
+
+
+def anotar(novo):
+    with open(FEITO + ".novo", "w") as arq:
+        json.dump(novo, arq, indent=1)
+        arq.flush()
+        os.fsync(arq.fileno())
+    os.chmod(FEITO + ".novo", 0o644)  # a central lê para saber se falta a senha
+    os.replace(FEITO + ".novo", FEITO)
+
+
+def quem():
+    """A pessoa que digitou a senha."""
+    numero = int(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or 0)
+    if numero < 1000:
+        parar("Não sei de quem é a sessão. Não mudei nada.")
+    return pwd.getpwuid(numero).pw_name
+
+
+def abrir(origem, destino):
+    bruto, assinatura = ler(origem + "/versao.json"), ler(origem + "/versao.json.sig")
+    with tempfile.NamedTemporaryFile() as arq:
+        arq.write(assinatura)
+        arq.flush()
+        certo = subprocess.run(["/usr/bin/ssh-keygen", "-Y", "verify", "-f", CHAVE, "-I", "kit-notebook", "-n", "kit-notebook",
+                                "-s", arq.name], input=bruto, capture_output=True).returncode == 0
+    if not certo:
+        parar("A assinatura não confere. Não mudei nada.")
+    versao, pacote = json.loads(bruto), ler(origem + "/kit.zip")
+    if hashlib.sha256(pacote).hexdigest() != versao["sha256"]:
+        parar("O pacote não é o que foi assinado. Não mudei nada.")
+    with zipfile.ZipFile(io.BytesIO(pacote)) as arq:
+        for parte in arq.infolist():
+            nome, modo = parte.filename, parte.external_attr >> 16
+            if nome.startswith("/") or ".." in nome.split("/") or (modo & 0o170000) not in (0, 0o100000, 0o040000):
+                parar("O pacote tem um arquivo estranho. Não mudei nada.")
+            arq.extract(parte, destino)
+    return versao
+
+
+def abertura(origem, imagem, dona, copia, ambiente):
+    """A pessoa pediu, na central, para pôr (ou tirar) a foto e a frase de quando o notebook liga."""
+    if os.path.exists(FIXA):
+        parar("A tela de ligar deste notebook é fixa. Não mudei nada.")
+    abrir(origem, copia)
+    instalador = os.path.join(copia, "abertura", "instalar-abertura.sh")
+    if imagem == "tirar":
+        pedido = ["--desfazer"]
+    else:  # lê com as permissões da pessoa, para não servir de atalho para arquivo que só o administrador vê
+        dados = subprocess.run(["/usr/sbin/runuser", "-u", dona, "--", "/usr/bin/head", "-c", str(LIMITE + 1), "--", imagem],
+                               capture_output=True).stdout
+        lado = [int.from_bytes(dados[n:n + 4], "big") for n in (16, 20)]
+        if not dados.startswith(b"\x89PNG\r\n\x1a\n") or len(dados) > LIMITE or not all(200 <= n <= 4096 for n in lado):
+            parar("A imagem não serve. Não mudei nada.")
+        with open(os.path.join(copia, "abertura.png"), "wb") as arq:
+            arq.write(dados)
+        pedido = [dona, os.path.join(copia, "abertura.png")]
+    if subprocess.run(["/bin/bash", instalador, *pedido], cwd="/", env=ambiente, stdin=subprocess.DEVNULL).returncode:
+        return 1
+    agora = feito()
+    agora.pop("abertura", None)
+    if imagem != "tirar":
+        agora["abertura"] = marca_da_pasta(os.path.join(copia, "abertura"))
+    anotar(agora)
+    return 0
+
+
+def principal():
+    if os.getuid() != 0 or len(sys.argv) < 2:
+        parar(__doc__)
+    os.umask(0o022)
+    os.makedirs(BASE, exist_ok=True)
+    if sys.argv[1] == "--anotar":
+        agora = feito()
+        for parte, (sinal, _, _) in PARTES.items():
+            pasta = os.path.join(sys.argv[2], parte)
+            if os.path.isdir(pasta) and os.path.exists(sinal) and (parte not in agora or parte == "atualizador"):
+                agora[parte] = marca_da_pasta(pasta)
+        anotar(agora)
+        return 0
+    dona = quem()
+    pasta = os.open(BASE, os.O_RDONLY)
+    fcntl.flock(pasta, fcntl.LOCK_EX)
+    ambiente = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root",
+                "LANG": os.environ.get("LANG", "pt_BR.UTF-8")}
+    falhas = []
+    with tempfile.TemporaryDirectory(dir=BASE) as copia:
+        os.chmod(copia, 0o755)
+        if sys.argv[1] == "--abertura" and len(sys.argv) == 4:
+            return abertura(sys.argv[2], sys.argv[3], dona, copia, ambiente)
+        versao = abrir(sys.argv[1], copia)
+        for parte, (sinal, instalador, certos) in PARTES.items():
+            nova = os.path.join(copia, parte)
+            if not os.path.isdir(nova) or not os.path.exists(sinal) or feito().get(parte) == marca_da_pasta(nova):
+                continue
+            print("Atualizando: %s" % parte, flush=True)
+            resposta = subprocess.run(["/bin/bash", os.path.join(nova, instalador), dona], cwd="/", env=ambiente,
+                                      stdin=subprocess.DEVNULL).returncode
+            if resposta in certos:
+                anotar(dict(feito(), **{parte: marca_da_pasta(nova)}))
+                os.sync()  # sem bateria, a luz pode acabar a qualquer hora
+            else:
+                falhas.append(parte)
+    if falhas:
+        parar("Não terminou: " + ", ".join(falhas))
+    print("Pronto, sistema na versão %d." % versao["numero"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(principal())

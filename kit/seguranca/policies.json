@@ -1,0 +1,65 @@
+{
+  "policies": {
+    "ExtensionSettings": {
+      "*": {
+        "install_sources": ["https://addons.mozilla.org/*"],
+        "blocked_install_message": "Por segurança, neste computador as extensões só entram pela loja oficial: addons.mozilla.org"
+      },
+      "uBlock0@raymondhill.net": {
+        "installation_mode": "force_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/uBlock0@raymondhill.net/latest.xpi",
+        "default_area": "navbar",
+        "private_browsing": true
+      }
+    },
+    "Permissions": {
+      "Notifications": { "BlockNewRequests": true, "Locked": false }
+    },
+    "DisableSecurityBypass": { "SafeBrowsing": true },
+    "HttpsOnlyMode": "enabled",
+    "DNSOverHTTPS": {
+      "Enabled": true,
+      "ProviderURL": "https://security.cloudflare-dns.com/dns-query",
+      "Fallback": true,
+      "Locked": false
+    },
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Cryptomining": true,
+      "Fingerprinting": true,
+      "EmailTracking": true,
+      "BaselineExceptions": true,
+      "ConvenienceExceptions": true,
+      "Locked": false
+    },
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "FirefoxHome": {
+      "SponsoredTopSites": false,
+      "SponsoredStories": false,
+      "Stories": false,
+      "Locked": false
+    },
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "MoreFromMozilla": false,
+      "SkipOnboarding": true,
+      "Locked": false
+    },
+    "AIControls": {
+      "Default": { "Value": "blocked", "Locked": false },
+      "Translations": { "Value": "available", "Locked": false }
+    },
+    "Preferences": {
+      "network.trr.allow-rfc1918": { "Value": true, "Status": "default" },
+      "media.av1.enabled": { "Value": false, "Status": "default" },
+      "media.mediasource.vp9.enabled": { "Value": false, "Status": "default" },
+      "browser.tabs.unloadOnLowMemory": { "Value": true, "Status": "default" },
+      "browser.low_commit_space_threshold_percent": { "Value": 10, "Status": "default", "Type": "number" },
+      "browser.sessionstore.interval": { "Value": 60000, "Status": "default", "Type": "number" },
+      "browser.uidensity": { "Value": 1, "Status": "default", "Type": "number" },
+      "browser.compactmode.show": { "Value": true, "Status": "default" }
+    }
+  }
+}

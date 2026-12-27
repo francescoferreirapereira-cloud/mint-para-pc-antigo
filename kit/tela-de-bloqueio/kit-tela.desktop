@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Tela do kit
+Exec=/usr/local/lib/kit-tela/kit-tela
+X-LightDM-Session-Type=x

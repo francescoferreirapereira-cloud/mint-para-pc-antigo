@@ -1,0 +1,50 @@
+# A imagem já vem pronta da central (foto, frase e fundo). Aqui só cobre a tela e pisca os pontinhos.
+Window.SetBackgroundTopColor(0.04, 0.09, 0.18);
+Window.SetBackgroundBottomColor(0.04, 0.09, 0.18);
+largura = Window.GetWidth();
+altura = Window.GetHeight();
+
+foto = Image("abertura.png");
+escala = largura / foto.GetWidth();
+if (altura / foto.GetHeight() > escala) escala = altura / foto.GetHeight();
+if (escala != 1) foto = foto.Scale(foto.GetWidth() * escala, foto.GetHeight() * escala);
+fundo = Sprite(foto);
+fundo.SetPosition(Window.GetX() + (largura - foto.GetWidth()) / 2, Window.GetY() + (altura - foto.GetHeight()) / 2, 0);
+
+desenho = Image("ponto.png");
+for (n = 0; n < 5; n++) {
+  ponto[n] = Sprite(desenho);
+  ponto[n].SetPosition(Window.GetX() + largura / 2 + (n - 2) * 22 - desenho.GetWidth() / 2, Window.GetY() + altura * 0.9, 1);
+  ponto[n].SetOpacity(0.3);
+}
+passo = 0;
+fun andar() {
+  passo++;
+  if (passo % 10 == 0) {  # cinco vezes por segundo chega, e não pesa
+    aceso = Math.Int(passo / 10) % 5;
+    for (n = 0; n < 5; n++) if (n == aceso) ponto[n].SetOpacity(1); else ponto[n].SetOpacity(0.3);
+  }
+}
+Plymouth.SetRefreshFunction(andar);
+
+# avisos do sistema (conferência do disco) e senha de disco protegido
+aviso = Sprite();
+fun escrever(texto) {
+  letras = Image.Text(texto, 1, 1, 1);
+  aviso.SetImage(letras);
+  aviso.SetPosition(Window.GetX() + largura / 2 - letras.GetWidth() / 2, Window.GetY() + altura * 0.82, 2);
+  aviso.SetOpacity(1);
+}
+fun apagar() { aviso.SetOpacity(0); }
+fun apagar_aviso(texto) { apagar(); }
+fun senha(pergunta, quantas) {
+  bolinhas = "";
+  for (n = 0; n < quantas; n++) bolinhas += "*";
+  escrever(pergunta + " " + bolinhas);
+}
+fun pergunta(texto, resposta) { escrever(texto + " " + resposta); }
+Plymouth.SetDisplayMessageFunction(escrever);
+Plymouth.SetHideMessageFunction(apagar_aviso);
+Plymouth.SetDisplayPasswordFunction(senha);
+Plymouth.SetDisplayQuestionFunction(pergunta);
+Plymouth.SetDisplayNormalFunction(apagar);

@@ -1,0 +1,3 @@
+# Na tomada, processador sempre no máximo; na bateria, economia.
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", RUN+="/usr/local/sbin/modo-cpu maximo"
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", RUN+="/usr/local/sbin/modo-cpu economia"

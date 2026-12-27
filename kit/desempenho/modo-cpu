@@ -1,0 +1,14 @@
+#!/bin/sh
+# Troca o modo do processador. Só aceita estas duas palavras.
+case "${1:-}" in
+  maximo) quero=performance ;;
+  economia) quero=schedutil ;;
+  *) echo "Use: modo-cpu maximo | economia"; exit 1 ;;
+esac
+for pasta in /sys/devices/system/cpu/cpu[0-9]*/cpufreq; do
+  [ -w "$pasta/scaling_governor" ] || continue
+  modo=$quero
+  grep -qw "$modo" "$pasta/scaling_available_governors" || modo=powersave
+  echo "$modo" > "$pasta/scaling_governor"
+done
+exit 0

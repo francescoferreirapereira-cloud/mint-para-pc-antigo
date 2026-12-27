@@ -1,0 +1,2 @@
+# A central rápida troca o modo do processador sem pedir senha, e só isso, e só para esta pessoa.
+USUARIO ALL=(root) NOPASSWD: /usr/local/sbin/modo-cpu maximo, /usr/local/sbin/modo-cpu economia

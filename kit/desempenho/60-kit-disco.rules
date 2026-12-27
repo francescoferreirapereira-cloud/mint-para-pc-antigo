@@ -1,0 +1,2 @@
+# HD comum: agendador que mantém o computador respondendo enquanto o disco trabalha. SSD fica como está.
+ACTION=="add|change", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
