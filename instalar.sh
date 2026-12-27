@@ -17,6 +17,9 @@ case "${1:-}" in ""|--so-visual|--desfazer) ;; *) sed -n '2,6s/^# //p' "$0"; exi
   { echo "Este kit é para o Linux Mint Xfce. Abra o terminal na área de trabalho dele e rode de novo. Nada foi mudado."; exit 1; }
 
 if [ "${1:-}" = "--desfazer" ]; then
+  # o botão Atualizações pode ter trazido uma versão mais nova que esta pasta: quem sabe desfazer é a que está em uso
+  EM_USO="$HOME/.local/share/kit-visual"; N="$(sed -n 's/.*"numero": *\([0-9]*\).*/\1/p' "$EM_USO/versao.json" 2>/dev/null | head -n 1)"
+  [ -z "$N" ] || [ ! -e "$EM_USO/versoes/$N/montar-visual.sh" ] || KIT="$EM_USO/versoes/$N"
   sudo -v || exit 1
   [ ! -d /usr/share/plymouth/themes/kit-abertura ] || parte "Tela de ligar" sudo bash "$KIT/abertura/instalar-abertura.sh" --desfazer
   [ ! -e /usr/local/sbin/kit-sistema ] || parte "Botão Atualizações" sudo bash "$KIT/atualizador/instalar-atualizador.sh" --desfazer

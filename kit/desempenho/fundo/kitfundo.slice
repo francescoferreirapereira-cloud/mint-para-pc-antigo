@@ -1,0 +1,7 @@
+# Lugar das tarefas de fundo. Elas usam só o que sobra de processador e de HD.
+# Fica fora de system.slice de propósito: lá dentro a prioridade baixa só valia contra outros serviços, não contra os programas da pessoa.
+[Unit]
+Description=Tarefas de fundo, só com o que sobra
+[Slice]
+CPUWeight=idle
+IOWeight=1

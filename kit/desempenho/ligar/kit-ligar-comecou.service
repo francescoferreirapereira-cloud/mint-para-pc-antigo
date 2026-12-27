@@ -1,0 +1,9 @@
+[Unit]
+Description=Conta as ligadas que não chegaram na tela de senha
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/kit-ligar/kit-ligar-guarda comecou
+TimeoutStartSec=30
+[Install]
+WantedBy=multi-user.target

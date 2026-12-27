@@ -1,0 +1,16 @@
+# Lê de uma vez, na ordem em que estão no HD, os arquivos que a tela de senha usa. Lê e sai: não fica nada rodando.
+# Ninguém espera por ele. Se falhar ou a lista não existir, a ligada segue igual a antes.
+[Unit]
+Description=Lê do HD de uma vez o que a tela de senha usa
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/var/lib/kit-ligar/lista-1
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/kit-ligar/kit-adiantar ler 1
+LimitNOFILE=65536
+TimeoutStopSec=2
+RuntimeMaxSec=60
+[Install]
+WantedBy=sysinit.target

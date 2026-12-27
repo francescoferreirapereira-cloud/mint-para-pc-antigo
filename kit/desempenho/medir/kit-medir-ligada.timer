@@ -1,0 +1,7 @@
+[Unit]
+Description=Mede a ligada uma vez, 3 minutos depois de ligar
+[Timer]
+OnBootSec=3min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

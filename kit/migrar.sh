@@ -27,7 +27,7 @@ if [ "$1" -lt 6 ]; then
   tecla(){ # tecla, comando novo, comandos de fábrica do Mint ou do kit. Se for outro, foi ela que escolheu: fica
     local onde="/commands/custom/$1" novo="$2" tem v; tem="$(xfconf-query -c xfce4-keyboard-shortcuts -p "$onde" 2>/dev/null)"; shift 2
     for v; do [ "$tem" = "$v" ] && xfconf-query -c xfce4-keyboard-shortcuts -p "$onde" -s "$novo"; done; }
-  tecla "<Super>i" "/usr/bin/python3 $K/configuracoes.py" xfce4-settings-manager # a janela nova
+  tecla "<Super>i" "/usr/bin/python3 -I $K/ligeiro.py $K/configuracoes.py" xfce4-settings-manager # a janela nova
   tecla Print "$PRINT -f" xfce4-screenshooter # eram duas janelas até guardar. Agora copia, guarda e avisa
   tecla "<Alt>Print" "$PRINT -w" "xfce4-screenshooter -w"; tecla "<Shift>Print" "$PRINT -r" "xfce4-screenshooter -r"
   tecla "<Shift><Super>s" "$PRINT -r" "xfce4-screenshooter -r -c" "xfce4-screenshooter -r"
@@ -38,5 +38,20 @@ if [ "$1" -lt 6 ]; then
     chave="/plugins/plugin-1/${par%:*}"
     [ "$(xfconf-query -c xfce4-panel -p "$chave" 2>/dev/null)" = "${par#*:}" ] && xfconf-query -c xfce4-panel -p "$chave" -r
   done
+fi
+if [ "$1" -lt 7 ]; then
+  K="$HOME/.local/share/kit-visual"; VELHO="/usr/bin/python3 $K/configuracoes.py"; NOVO="/usr/bin/python3 -I $K/ligeiro.py $K/configuracoes.py"
+  # a janela de Configurações abre com o Python já traduzido. Só muda se o comando ainda era o do kit
+  chave="/commands/custom/<Super>i"
+  [ "$(xfconf-query -c xfce4-keyboard-shortcuts -p "$chave" 2>/dev/null)" = "$VELHO" ] && xfconf-query -c xfce4-keyboard-shortcuts -p "$chave" -s "$NOVO"
+  chave=/plugins/plugin-1/command-settings
+  [ "$(xfconf-query -c xfce4-panel -p "$chave" 2>/dev/null)" = "$VELHO" ] && xfconf-query -c xfce4-panel -p "$chave" -r
+  for tecla in "<Primary><Alt>Delete" "<Primary><Shift>Escape"; do # abriam o Gerenciador de tarefas, técnico demais. Agora é uma lista com o botão Fechar
+    chave="/commands/custom/$tecla"
+    [ "$(xfconf-query -c xfce4-keyboard-shortcuts -p "$chave" 2>/dev/null)" = "xfce4-taskmanager" ] &&
+      xfconf-query -c xfce4-keyboard-shortcuts -p "$chave" -s "$NOVO \"Fechar programa travado\""; done
+  # o compositor continua ligado: só deixa de abrir o 3D inteiro para escolher o modo que já usa em placa Intel. Vale ao entrar de novo
+  if grep -qs '^0x8086$' /sys/class/drm/card*/device/vendor && [ "$(xfconf-query -c xfwm4 -p /general/vblank_mode 2>/dev/null)" = auto ]; then
+    xfconf-query -c xfwm4 -p /general/vblank_mode -s xpresent; fi
 fi
 exit 0

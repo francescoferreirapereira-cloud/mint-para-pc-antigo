@@ -1,10 +1,13 @@
 {
- "numero": 6,
+ "numero": 7,
  "data": "27/12/2026",
  "novidades": [
-  "Primeira versão aberta para todo mundo",
-  "Configurações num lugar só, com busca",
-  "YouTube, Word e PowerPoint voltam para a aba que já está aberta",
-  "Tela de senha que entra sem apertar Enter"
+  "Liga mais rápido: ele aprende em duas vezes e melhora na terceira",
+  "O Firefox abre mais rápido na primeira vez do dia",
+  "Programa travou? Ctrl + Alt + Del mostra o que dá para fechar",
+  "Volume separado para cada programa: Configurações, Som",
+  "Botão direito na área de trabalho troca o papel de parede",
+  "Sumiu um pedaço da barra? Configurações, Barra e dock, Arrumar",
+  "No fim ele pede a sua senha uma vez. É normal"
  ]
 }

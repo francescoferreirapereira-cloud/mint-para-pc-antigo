@@ -105,6 +105,10 @@ CSS_FLUTUANDO = """#whiskermenu-1 button, #clock-3 button, #clock-3.button, #pul
 CSS_TRANSPARENTE = """#whiskermenu-1 label, #clock-3 label, #power-manager-plugin-8 label { text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
 #whiskermenu-1 image, #systray-5 image, #pulseaudio-6 image, #power-manager-plugin-8 image, #launcher-7 image { -gtk-icon-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
 """
+# escondida, ela deixa este risquinho na borda da tela: é por ali que ela volta
+CSS_ESCONDIDA = """#XfcePanelWindowHidden { background-color: transparent; background-image: linear-gradient({destaque}, {destaque});
+  background-size: %s; background-position: center; background-repeat: no-repeat; }
+"""
 CSS_WINDOWS = """#docklike-plugin { margin: 0 6px; }
 #docklike-plugin button { padding: 0 7px; border-radius: 10px; }
 """
@@ -113,10 +117,11 @@ CSS_WINDOWS = """#docklike-plugin { margin: 0 6px; }
 def folha(modo, estilo):
     """O estilo da barra e da dock neste lugar, ainda sem as cores (quem põe é o nucleo.pintar)."""
     lado = MODOS[modo][2]
+    base = CSS + CSS_ESCONDIDA % ("3px 140px" if lado in ("esquerda", "direita") else "140px 3px")
     if not lado:
-        return CSS + CSS_WINDOWS
+        return base + CSS_WINDOWS
     dock = CSS_DOCK % ("8px 10px" if lado in ("cima", "baixo") else "10px 8px", MARGEM[lado])
-    return CSS + dock + {"flutuando": CSS_FLUTUANDO.replace("PASTA", PASTA), "transparente": CSS_TRANSPARENTE}.get(estilo, "")
+    return base + dock + {"flutuando": CSS_FLUTUANDO.replace("PASTA", PASTA), "transparente": CSS_TRANSPARENTE}.get(estilo, "")
 
 
 # ---------- configuração do Xfce ----------
@@ -200,7 +205,7 @@ def itens():
             "recent-items-max": 12, "command-lockscreen": "xflock4", "command-suspend": "xfce4-session-logout --suspend",
             "command-restart": SAIR % ("reiniciar", "--reboot"), "command-shutdown": SAIR % ("desligar", "--halt"),
             "confirm-session-command": False,  # quem pergunta é a central
-            "command-settings": "/usr/bin/python3 " + PASTA + "/configuracoes.py",
+            "command-settings": "/usr/bin/python3 -I " + PASTA + "/ligeiro.py " + PASTA + "/configuracoes.py",
             # Enter numa busca que não achou nada. De fábrica abria um terminal
             "search-actions": 2, "search-actions/action-0/name": "Procurar na internet", "search-actions/action-0/pattern": "?",
             "search-actions/action-0/command": "exo-open --launch WebBrowser https://www.google.com/search?q=%u", "search-actions/action-0/regex": False,

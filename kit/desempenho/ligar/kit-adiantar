@@ -1,0 +1,189 @@
+#!/usr/bin/python3 -I
+"""Adianta a leitura do HD ao ligar: o que toda ligada usa é lido de uma vez, na ordem em que está no HD, sem a cabeça ir e voltar.
+
+  kit-adiantar ler 1     o que a tela de senha usa. Roda assim que o sistema começa a ligar
+  kit-adiantar ler 2     o que a área de trabalho usa. Roda enquanto a pessoa digita a senha, com o HD parado
+  kit-adiantar ler firefox   o Firefox inteiro, para a primeira vez do dia não demorar. Logo depois da lista 2, só com o HD parado
+  kit-adiantar marcar    com a tela de senha aberta, anota o que foi usado até ali (faz a lista 1)
+  kit-adiantar procurar  com a área de trabalho aberta, procura tudo o que a ligada usou (faz a lista 2)
+
+Cada um roda uma vez e sai. As listas só saem certas numa ligada sem leitura adiantada: quem escolhe a hora é o kit-ligar-guarda.
+Usa só o Python: o fincore e o ureadahead não vêm em todo Linux.
+"""
+import contextlib
+import ctypes
+import fcntl
+import glob
+import os
+import stat
+import struct
+import sys
+
+PASTA = "/var/lib/kit-ligar"
+ACHADOS = PASTA + "/achados"  # tudo o que uma ligada usou, sem separar
+ONDE = ["/etc", "/root/.cache", "/usr/bin", "/usr/lib", "/usr/lib/modules/" + os.uname().release, "/usr/libexec", "/usr/local", "/usr/sbin", "/usr/share",
+        "/var/cache/apparmor", "/var/cache/fontconfig", "/var/lib/dbus", "/var/lib/kit-visual", "/var/lib/lightdm", "/var/lib/polkit-1", "/var/lib/systemd"]
+CASA = ("/.local/share/kit-visual", "/.config/xfce4", "/.config/gtk-3.0", "/.themes", "/.cache/fontconfig")  # só o que é da área de trabalho
+# muito arquivo e nada que a ligada use, ou coisa que não é para ficar anotada
+FORA = {"/etc/NetworkManager", "/etc/gshadow", "/etc/shadow", "/usr/lib/debug", "/usr/lib/firefox", "/usr/lib/firmware", "/usr/lib/libreoffice", "/usr/lib/modules"}
+FORA |= {"/usr/share/" + nome for nome in ("doc", "foomatic", "gir-1.0", "help", "icons", "info", "libreoffice", "man", "ppd")}
+TUDO = 200 * 2 ** 20  # o que cabe em cada lista
+PAGINA = os.sysconf("SC_PAGE_SIZE")
+PERTO = 2 ** 17 // PAGINA  # pedaços a menos de 128 KB um do outro viram um só: ler o meio custa menos que pular
+PEDIDO = 2 ** 17  # de um pedido maior o Linux lê só o começo e esquece o resto, sem avisar
+ONDE_FICA = 0xC020660B  # FS_IOC_FIEMAP
+
+libc = ctypes.CDLL(None)
+libc.mmap.restype = ctypes.c_void_p
+libc.mmap.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long)
+libc.mincore.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p)
+libc.munmap.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+
+
+def abrir(caminho):
+    return os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_NOATIME | os.O_NONBLOCK)
+
+
+def na_memoria(arquivo, tamanho):
+    """Os pedaços do arquivo que já foram lidos: (começo, tamanho). Só pergunta, não lê nada."""
+    paginas = (tamanho + PAGINA - 1) // PAGINA
+    onde = libc.mmap(None, tamanho, 1, 1, arquivo, 0)  # só leitura
+    if onde in (None, ctypes.c_void_p(-1).value):
+        return
+    cada = ctypes.create_string_buffer(paginas)
+    deu = libc.mincore(onde, tamanho, cada) == 0
+    libc.munmap(onde, tamanho)
+    cada, de = cada.raw if deu else b"", 0
+    while (de := cada.find(1, de)) >= 0:
+        ate = de
+        while (falta := cada.find(0, ate)) >= 0 and (outra := cada.find(1, falta)) >= 0 and outra - falta <= PERTO:
+            ate = outra
+        ate = falta if falta >= 0 else paginas
+        yield de * PAGINA, min(tamanho, ate * PAGINA) - de * PAGINA
+        de = ate
+
+
+def no_hd(arquivo, comeco, tamanho):
+    resposta = fcntl.ioctl(arquivo, ONDE_FICA, struct.pack("=QQIIII", comeco, tamanho, 0, 0, 1, 0) + bytes(56))
+    logico, fisico = struct.unpack_from("=QQ", resposta, 32)
+    return fisico + max(0, comeco - logico)
+
+
+def todos():
+    casas = [casa + resto for casa in glob.glob("/home/*") for resto in CASA]
+    for raiz in ONDE + casas:
+        if os.path.islink(raiz):
+            continue
+        for pasta, pastas, nomes in os.walk(raiz):
+            pastas[:] = [p for p in pastas if pasta + "/" + p not in FORA]
+            yield from (pasta + "/" + nome for nome in nomes)
+    yield from glob.glob("/usr/share/icons/*/i*.*e")  # index.theme e icon-theme.cache
+
+
+def usados(caminhos, tirar=list):
+    """(lugar no HD, número do arquivo, começo, tamanho, caminho) de cada pedaço usado, na ordem do HD, até encher."""
+    pedacos, vistos = [], set()
+    for caminho in caminhos:
+        if "\n" in caminho or caminho in FORA:
+            continue
+        with contextlib.suppress(OSError):
+            arquivo = abrir(caminho)
+            try:
+                dele = os.fstat(arquivo)
+                if stat.S_ISREG(dele.st_mode) and 0 < dele.st_size < 2 ** 29 and (dele.st_dev, dele.st_ino) not in vistos:
+                    vistos.add((dele.st_dev, dele.st_ino))  # o mesmo arquivo pode ter dezenas de nomes: os comandos do sistema são assim
+                    pedacos += [(no_hd(arquivo, de, tam), dele.st_ino, de, tam, caminho) for de, tam in na_memoria(arquivo, dele.st_size)]
+            finally:
+                os.close(arquivo)
+    cabe, fica = TUDO, []
+    for pedaco in sorted(tirar(pedacos), key=lambda p: p[3]):  # os pequenos primeiro: são eles que fazem a cabeça do HD ir e voltar
+        cabe -= pedaco[3]
+        if cabe < 0:
+            break
+        fica.append(pedaco)
+    return sorted(fica)
+
+
+def guardar(lista, pedacos, minimo=100):
+    if len(pedacos) < minimo:
+        print("poucos arquivos (%d): deixei como estava" % len(pedacos))
+        return False
+    with open(lista + ".novo", "w", encoding="utf-8", errors="surrogateescape") as arq:
+        arq.writelines("%d %d %d %d %s\n" % pedaco for pedaco in pedacos)
+        arq.flush()
+        os.fsync(arq.fileno())
+    os.chmod(lista + ".novo", 0o600)
+    os.replace(lista + ".novo", lista)
+    print("%s: %d pedaços, %d MB" % (os.path.basename(lista), len(pedacos), sum(p[3] for p in pedacos) >> 20))
+    return True
+
+
+def carregar(lista):
+    with open(lista, encoding="utf-8", errors="surrogateescape") as arq:
+        for linha in arq:
+            _, numero, de, tam, caminho = linha.rstrip("\n").split(" ", 4)
+            yield int(numero), int(de), int(tam), caminho
+
+
+def do_firefox():
+    """Os arquivos dele, inteiros e na ordem do HD. Nada, se ninguém usa o Firefox aqui."""
+    usa = glob.glob("/home/*/.cache/mozilla/firefox/*/startupCache/*")
+    achados = []
+    perfil = glob.glob("/home/*/.mozilla/firefox/*/*.sqlite") + glob.glob("/home/*/.config/mozilla/firefox/*/*.sqlite")  # os novos moram na .config
+    for caminho in usa and usa + perfil + glob.glob("/usr/lib/firefox/**", recursive=True):
+        with contextlib.suppress(OSError):
+            arquivo = abrir(caminho)
+            try:
+                dele = os.fstat(arquivo)
+                if stat.S_ISREG(dele.st_mode) and dele.st_size > 0:
+                    achados.append((no_hd(arquivo, 0, dele.st_size), dele.st_ino, 0, min(dele.st_size, TUDO), caminho))
+            finally:
+                os.close(arquivo)
+    return [pedaco[1:] for pedaco in sorted(achados)]
+
+
+def ler(pedacos, comeco=2 ** 23):
+    """De um pedaço enorme, só o começo: inteiro, ele passava na frente dos pequenos e atrasava a tela de senha (medido)."""
+    abertos = {}
+    for _, caminho in sorted({(numero, caminho) for numero, _, _, caminho in pedacos}):  # as fichas dos arquivos também estão em ordem
+        with contextlib.suppress(OSError):
+            abertos[caminho] = abrir(caminho)
+    for _, de, tam, caminho in pedacos:
+        if caminho in abertos:
+            ate = de + min(tam, comeco)
+            for parte in range(de, ate, PEDIDO):  # pede e não espera: a fila cheia deixa o HD escolher o caminho
+                os.posix_fadvise(abertos[caminho], parte, min(PEDIDO, ate - parte), os.POSIX_FADV_WILLNEED)
+
+
+def sem_os_da_lista_1(pedacos):
+    ja = {}
+    for _, de, tam, caminho in carregar(PASTA + "/lista-1"):
+        ja.setdefault(caminho, []).append((de, de + tam))
+    return [p for p in pedacos if not any(de <= p[2] and p[2] + p[3] <= ate for de, ate in ja.get(p[4], ()))]
+
+
+def so_o_que_sobra():
+    os.nice(19)
+    libc.syscall(251, 1, 0, 3 << 13)  # ioprio_set: o HD só atende quando ninguém mais pede
+
+
+def principal():
+    pedido = sys.argv[1:]
+    if pedido[:1] == ["ler"] and pedido[1:] in (["1"], ["2"]):
+        ler(list(carregar(PASTA + "/lista-" + pedido[1])))
+    elif pedido == ["ler", "firefox"]:
+        so_o_que_sobra()
+        ler(do_firefox(), TUDO)
+    elif pedido == ["marcar"]:
+        guardar(PASTA + "/lista-1", usados(sorted({caminho for _, _, _, caminho in carregar(ACHADOS)})))
+    elif pedido == ["procurar"]:  # são dezenas de milhares de arquivos
+        so_o_que_sobra()
+        if os.path.exists(PASTA + "/lista-1"):
+            guardar(PASTA + "/lista-2", usados(todos(), sem_os_da_lista_1), 0)
+        else:
+            guardar(ACHADOS, usados(todos()))
+    else:
+        sys.exit(__doc__)
+
+
+principal()

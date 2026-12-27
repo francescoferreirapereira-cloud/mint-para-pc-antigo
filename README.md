@@ -11,15 +11,19 @@ Ele foi feito pensando num notebook de 2012, com 4 GB de memória e HD comum. Tu
 **Visual**
 - Barra em cima e programas numa dock, ou tudo embaixo igual ao Windows. Você escolhe o lugar, o tamanho e a cor.
 - Menu com busca, central rápida (Wi-Fi, som, brilho, luz noturna, desligar) e uma janela de Configurações com tudo num lugar só.
+- Botão direito na área de trabalho para trocar o papel de parede.
 - As teclas que você já conhece: Windows abre o menu, Windows + setas encaixa a janela, Print tira foto da tela, Windows + Shift + S recorta um pedaço.
 
 **Dia a dia**
 - YouTube, Word e PowerPoint da internet na dock. Se já estiverem abertos, o ícone volta para a mesma aba.
 - LibreOffice salva direto nos formatos do Word, do Excel e do PowerPoint.
+- Programa travou? Ctrl + Alt + Del mostra uma lista simples com o botão Fechar.
+- Volume separado para cada programa.
 - Tela de senha que entra sem Enter, com o teclado numérico já ligado.
 
 **Desempenho**
 - Ajustes de memória, disco e processador para computador com pouca memória e HD.
+- Liga mais rápido: o kit aprende nas duas primeiras ligadas e melhora da terceira em diante.
 - Quase nada fica ligado à toa: a central abre quando você chama e sai da memória quando fecha.
 
 **Segurança**
@@ -87,12 +91,25 @@ Dois minutos depois de você entrar, o kit pergunta a este GitHub se há versão
 - O Firefox ganha o [uBlock Origin](https://github.com/gorhill/uBlock) e passa a usar o [DNS da Cloudflare](https://developers.cloudflare.com/1.1.1.1/setup/) que barra sites perigosos. Isso quer dizer que os endereços dos sites que você abre são consultados na Cloudflare. Dá para trocar nas configurações do Firefox.
 - O kit não coleta nada sobre você e não tem conta nem cadastro.
 - Ele não mexe no GRUB, no fstab nem na BIOS. Só mexe na parte que liga o computador se você pedir uma foto na tela de ligar, em Cores e aparência.
+- Para ligar mais rápido, ele muda a ordem em que alguns serviços do sistema começam. Se o computador ligar três vezes seguidas sem chegar à tela de senha, essa mudança sai sozinha.
 - A senha nunca é guardada. A tela de senha guarda só quantos caracteres ela tem, para saber a hora de entrar.
 - É um projeto feito em casa, dado como está, sem garantia.
 
 ## Quer mudar ou ajudar?
 
-Leia o [COMO-MUDAR.md](COMO-MUDAR.md). O detalhe de cada arquivo está no [kit/LEIA-ME.txt](kit/LEIA-ME.txt).
+O projeto é livre: qualquer pessoa pode copiar, mudar e melhorar. O que está nesta página só muda quando o dono do projeto aceita, então ninguém estraga o original.
+
+**Achou um defeito ou teve uma ideia?** Não precisa saber programar. Abra a aba [Issues](../../issues), clique em **New issue** e conte com as suas palavras. Precisa de uma conta gratuita no GitHub.
+
+**Quer mandar uma melhoria?** Dá para fazer tudo pelo navegador:
+1. Abra o arquivo que quer mudar e clique no lápis. O GitHub cria uma cópia do projeto na sua conta (isso se chama **fork**).
+2. Faça a mudança, clique em **Commit changes** e depois em **Propose changes**.
+3. Clique em **Create pull request** e explique o que melhorou. É um pedido para juntar a sua mudança ao projeto.
+4. O dono olha, conversa com você se precisar e aceita ou não. Se aceitar, ela entra na próxima versão, para todo mundo.
+
+**Quer fazer uma versão só sua?** Clique em **Fork**, no alto da página, e mude à vontade.
+
+As regras do código, os testes e o cuidado com as atualizações de um fork estão no [COMO-MUDAR.md](COMO-MUDAR.md). O detalhe de cada arquivo está no [kit/LEIA-ME.txt](kit/LEIA-ME.txt).
 
 O código é livre, com a [licença MIT](LICENSE). Este projeto não tem ligação com o Linux Mint, a Microsoft, o YouTube ou a Mozilla.
 

@@ -1,0 +1,8 @@
+[Unit]
+Description=Guarda quanto o computador demorou para ligar
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kit-ligar/kit-medir-ligada
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=120

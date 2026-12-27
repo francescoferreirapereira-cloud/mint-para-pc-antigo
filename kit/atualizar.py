@@ -30,7 +30,6 @@ import sys
 import tempfile
 import time
 import urllib.error
-import urllib.request
 import zipfile
 
 NOME = "Atualizações"
@@ -114,6 +113,7 @@ def trava():
 
 # ---------- internet e assinatura ----------
 def baixar(nome, limite=LIMITE):
+    import urllib.request  # só aqui: a central carrega este arquivo cada vez que abre, e quase nunca baixa nada
     pedido = urllib.request.Request(os.environ.get("KIT_ENDERECO", ENDERECO) + nome,
                                     headers={"User-Agent": "kit-notebook", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(pedido, timeout=20) as resposta:
@@ -414,6 +414,9 @@ def relatorio():
         ("Sistema", "%s\n%s\nligado há %s\n%s" % (
             next((linha for linha in conteudo("/etc/os-release").splitlines() if linha.startswith("PRETTY_NAME")), ""),
             saida("uname", "-r"), saida("uptime", "-p").replace("up ", "", 1), saida("systemd-analyze", "time").split("\n")[0])),
+        ("Tempo de ligar, em segundos", "%s%s" % (
+            "ligar mais rápido saiu sozinho, porque não deu certo aqui\n" if os.path.exists("/var/lib/kit-ligar/voltou-sozinho") else "",
+            "\n".join(conteudo("/var/lib/kit-medidas/resumo.txt").splitlines()[-12:]))),
         ("Memória", memoria + "\nzswap ligado: " + conteudo("/sys/module/zswap/parameters/enabled")),
         ("Espaço no HD", saida("df", "-h", "--output=target,size,used,avail,pcent", "/", "/home")),
         ("Temperatura", "\n".join(temperaturas) or "não consegui ver"),
@@ -448,7 +451,7 @@ def aviso_na_tela(titulo, texto):
         if dados.unpack()[0] == aviso.get("numero") and sinal in ("ActionInvoked", "NotificationClosed") and laco.is_running():
             # clicar fora do botão só fecha o aviso, com o motivo 2 (fechado por ela). Para ela é o mesmo clique
             if sinal == "ActionInvoked" or dados.unpack()[1] == 2:
-                subprocess.Popen([sys.executable, PASTA + "/configuracoes.py", NOME], start_new_session=True)
+                subprocess.Popen([sys.executable, "-I", PASTA + "/ligeiro.py", PASTA + "/configuracoes.py", NOME], start_new_session=True)
             laco.quit()
 
     barra.signal_subscribe(quem, quem, None, onde, None, Gio.DBusSignalFlags.NONE, chegou)

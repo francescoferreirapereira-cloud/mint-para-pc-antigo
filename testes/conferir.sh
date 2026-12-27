@@ -3,7 +3,7 @@
 #   sudo testes/conferir.sh             as fotos ficam em testes/saida/
 . "$(dirname "$0")/comum.sh"
 servidor; publica 2; P="$W/pessoa"; velho "$P"; de_pacote 2 "$P"
-pessoa_nova "$P"; cp -a "$H/.config" "$W/antes.$$"
+pessoa_nova "$P"; for _ in $(seq 40); do [ -d "$H/.config/xfce4/xfconf" ] && break; sleep 1; done; sleep 6; cp -a "$H/.config" "$W/antes.$$" # o Xfce leva até 5 segundos para gravar
 
 echo "Instalar"; x '~/Downloads/kit-notebook/montar-visual.sh' | tail -1; sleep 9; inteiro "1 instalar" 2
 espera "atalhos que apontam para arquivo que não existe" "" "$(x 'for a in ~/.local/share/applications/*.desktop ~/.config/autostart/kit-*.desktop; do for f in $(sed -n "s/^\(Exec\|Icon\)=//p" $a | grep -o "/home/[^ \";]*"); do [ -e "$f" ] || case $f in */falta-escritorio*) ;; *) echo "$a: $f";; esac; done; done')"

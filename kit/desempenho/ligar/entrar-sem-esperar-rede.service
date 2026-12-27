@@ -1,0 +1,13 @@
+# kit: cópia do systemd-user-sessions.service do pacote, sem o "network.target" no After. Nada mais muda.
+# A conta da pessoa fica neste computador, então a tela de senha não precisa esperar o Wi-Fi. A rede liga ao mesmo tempo, igual.
+# Apagar /etc/systemd/system/systemd-user-sessions.service volta ao do pacote.
+[Unit]
+Description=Permit User Sessions
+Documentation=man:systemd-user-sessions.service(8)
+After=remote-fs.target nss-user-lookup.target home.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-user-sessions start
+ExecStop=/usr/lib/systemd/systemd-user-sessions stop

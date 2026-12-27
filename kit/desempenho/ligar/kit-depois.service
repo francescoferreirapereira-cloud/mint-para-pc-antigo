@@ -1,0 +1,10 @@
+# Um marcador de tempo: o que não faz falta na tela de senha espera ele terminar.
+# Se ele falhar, os outros começam na hora: a ordem não depende de ele dar certo.
+[Unit]
+Description=Espera a tela de senha abrir antes do que pode ficar para depois
+After=lightdm.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sleep 45
+TimeoutStartSec=60

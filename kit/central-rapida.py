@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zlib
 
 import gi
 
@@ -210,6 +211,35 @@ def pintar(modelo, tons):
     return re.sub(r"\{(\w+)\}", lambda m: str(tons[m.group(1)]) if m.group(1) in tons else m.group(0), modelo)
 
 
+def guardada(chave, pintar_agora):
+    """Uma imagem pronta, guardada em pontos. No Ubuntu 26.04 quem lê SVG e PNG é outro programa (glycin), que abre só para isso:
+    aqui ele só é chamado na primeira vez. chave: o próprio SVG, ou o que muda quando a imagem muda."""
+    chave = chave.encode()
+    pasta = PASTA + "/pinturas"
+    arquivo = "%s/%08x" % (pasta, zlib.crc32(chave))
+    with contextlib.suppress(OSError, ValueError):
+        with open(arquivo, "rb") as arq:
+            largura, altura, linha, alfa, letras_da_chave = map(int, arq.readline(80).split())
+            dela, pontos = arq.read(letras_da_chave), arq.read()
+        if dela == chave and largura > 0 and len(pontos) == linha * (altura - 1) + largura * (3 + alfa):  # inteira, e é esta mesmo
+            return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(pontos), GdkPixbuf.Colorspace.RGB, bool(alfa), 8, largura, altura, linha)
+    imagem = pintar_agora()
+    with contextlib.suppress(OSError):  # HD cheio: fica para a próxima
+        medidas = (imagem.get_width(), imagem.get_height(), imagem.get_rowstride(), imagem.get_has_alpha(), len(chave))
+        gravar(arquivo, b"%d %d %d %d %d\n" % medidas + chave + imagem.read_pixel_bytes().get_data())
+        for velha in sorted(glob.glob(pasta + "/*"), key=os.path.getmtime)[:-80]:  # cores que a pessoa já trocou
+            os.remove(velha)
+    return imagem
+
+
+def ler_svg(svg):
+    return GdkPixbuf.Pixbuf.new_from_stream(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg.encode())), None)
+
+
+def pintura(svg):
+    return guardada(svg, lambda: ler_svg(svg))
+
+
 ICONES = {
     "wifi": "M3 9C8 4 16 4 21 9M6.5 13C10 10 14 10 17.5 13M12 18H12.01",
     "estudo": "M3 5H10L12 7L14 5H21V19H14L12 21L10 19H3ZM12 7V21",
@@ -224,8 +254,7 @@ def desenho(nome, escala=1):
         '<path d="{1}" fill="none" stroke="#ffffff" stroke-width="1.8" '
         'stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ).format(22 * escala, ICONES[nome])
-    fluxo = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg.encode()))
-    return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_stream(fluxo, None))
+    return Gtk.Image.new_from_pixbuf(pintura(svg))
 
 
 def rodar(comando, retorno=None, entrada=None):
@@ -687,7 +716,7 @@ class Central(Gtk.ApplicationWindow):
 
         self.atualizar, self.linha_atualizar = carregar_extra("atualizar"), None
         lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        ajustes = [sys.executable, AO_LADO + "/configuracoes.py"]
+        ajustes = [sys.executable, "-I", AO_LADO + "/ligeiro.py", AO_LADO + "/configuracoes.py"]
         for nome, dica, comando in (
             ("Configurações", "Tudo num lugar só", ajustes),
             ("Cores e aparência", "Do seu jeito", ajustes + ["Personalização"]),
@@ -695,7 +724,7 @@ class Central(Gtk.ApplicationWindow):
             ("Segurança", "Está tudo certo?", ajustes + ["Segurança"]),
             ("Atualizações", "Novidades", self.atualizar and (lambda: self.paginas.set_visible_child_name("atualizar"))),
             ("Tirar print", "Print", primeiro(["xfce4-screenshooter"])),
-            ("Monitor do sistema", "Ctrl + Alt + Del", primeiro(["xfce4-taskmanager"], ["mate-system-monitor"])),
+            ("Fechar programa travado", "Ctrl + Alt + Del", ajustes + ["Fechar programa travado"]),
         ):
             if comando:
                 linha = self._linha(nome, dica, comando)

@@ -1,0 +1,13 @@
+# Começa junto com a tela de senha e ninguém espera por ele. Faz o que tem para fazer e sai.
+[Unit]
+Description=Confere se a ligada deu certo e adianta a leitura da área de trabalho
+After=lightdm.service
+[Service]
+Type=simple
+ExecStart=/bin/sh /usr/local/lib/kit-ligar/kit-ligar-guarda chegou
+LimitNOFILE=65536
+TimeoutStopSec=2
+RuntimeMaxSec=30min
+SuccessExitStatus=SIGTERM
+[Install]
+WantedBy=graphical.target

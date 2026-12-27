@@ -27,6 +27,36 @@ parar_painel(){ # pelo D-Bus, porque "xfce4-panel --quit" abre uma janela de err
   pkill -u "$EU" -x xfce4-panel; sleep 1; }
 guardar(){ # move um arquivo para a pasta de removidos, se existir
   [ -e "$1" ] && mkdir -p "$SAIU" && mv -f -- "$1" "$SAIU/"; return 0; }
+botao_direito(){ # põe "Trocar o papel de parede" no botão direito da área de trabalho; com "tirar", tira. Vale ao entrar de novo
+  local mesa; mesa="$(xdg-user-dir DESKTOP 2>/dev/null)"; [ "${mesa:-$HOME}" != "$HOME" ] || return 0
+  python3 -I - "$HOME/.config/Thunar/uca.xml" "${mesa##*/}" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py Personalização" "${1:-por}" <<'P'
+import os
+import sys
+import xml.etree.ElementTree as xml
+
+dela, mesa, comando, pedido = sys.argv[1:]
+try:
+    arvore = xml.parse(dela if os.path.exists(dela) else "/etc/xdg/Thunar/uca.xml")
+except (OSError, xml.ParseError):
+    if os.path.exists(dela):
+        sys.exit()
+    arvore = xml.ElementTree(xml.Element("actions"))
+acoes = arvore.getroot()
+nossa = [acao for acao in acoes if acao.findtext("unique-id") == "kit-papel-de-parede"]
+if bool(nossa) == (pedido == "por"):
+    sys.exit()
+for acao in nossa:
+    acoes.remove(acao)
+if not nossa:
+    acao = xml.SubElement(acoes, "action")
+    for nome, texto in (("icon", "preferences-desktop-wallpaper"), ("name", "Trocar o papel de parede"), ("unique-id", "kit-papel-de-parede"),
+                        ("command", comando), ("description", ""), ("patterns", mesa), ("directories", None)):
+        xml.SubElement(acao, nome).text = texto
+os.makedirs(os.path.dirname(dela), exist_ok=True)
+arvore.write(dela + ".novo", encoding="UTF-8", xml_declaration=True)
+os.replace(dela + ".novo", dela)
+P
+}
 
 [ "${XDG_SESSION_TYPE:-x11}" = "wayland" ] && { echo "A miniatura da dock só funciona na sessão X11 (Xorg)."; exit 1; }
 xfconf-query -c xfce4-panel -l >/dev/null 2>&1 || { echo "Rode num terminal aberto dentro da sessão da pessoa, sem sudo. Nada foi mudado."; exit 1; }
@@ -43,6 +73,8 @@ if [ "${1:-}" = "--desfazer" ]; then
   guardar "$GTK/gtk.css"; [ -f "$COPIA/gtk.css" ] && cp -a "$COPIA/gtk.css" "$GTK/gtk.css"
   guardar "$SERVICOS/$ID.service"; guardar "$AJUSTES"
   for a in kit-conferir kit-ao-passar kit-apagar-tela; do guardar "$INICIO/$a.desktop"; done # o último é a janela de Configurações que cria
+  botao_direito tirar
+  grep -qs "^X-Kit-Visual=" "$INICIO/blueman.desktop" && guardar "$INICIO/blueman.desktop"
   python3 -I "$PASTA/escritorio.py" --desfazer || echo "O LibreOffice está aberto: os ajustes dele ficaram como estão."
   pkill -u "$EU" -f "$PASTA/(ao-passar|atualizar).py" # o segundo é o que espera dois minutos para procurar versão nova
   for a in "$APPS/$ID" "$APPS"/kit-{powerpoint-online,word-online,youtube-site,lixeira,fotos} "$APPS"/kit-ajuste-{som,tela,rede,cores,conta,atualizar} "$APPS/kit-programa-do-windows"; do guardar "$a.desktop"; done
@@ -90,7 +122,7 @@ if [ "$AQUI" != "$PASTA/versoes/$N" ]; then # guarda esta versão inteira, para 
   tar -C "$AQUI" --exclude=./fotos --exclude=./PROMPT.txt --exclude=__pycache__ -cf - . | tar -C "$T" -xf - || { echo "Não consegui guardar a versão. Parei aqui."; exit 1; }
   [ -e "$PASTA/versoes/$N" ] && mv -T -- "$PASTA/versoes/$N" "$PASTA/versoes/.velha-$N-$(date +%Y%m%d-%H%M%S)"
   mv -T -- "$T" "$PASTA/versoes/$N"; fi
-for a in icones central-rapida.py configuracoes.py posicao.py tema.py seguranca.py atualizar.py abertura.py ao-passar.py abrir-site.py tirar-print.py escritorio.py programa-do-windows.py chave; do # troca inteiro de uma vez: falta de luz não deixa arquivo pela metade
+for a in icones ligeiro.py janelas.py central-rapida.py configuracoes.py posicao.py tema.py seguranca.py atualizar.py abertura.py ao-passar.py abrir-site.py tirar-print.py escritorio.py programa-do-windows.py chave; do # troca inteiro de uma vez: falta de luz não deixa arquivo pela metade
   [ -d "$AQUI/$a" ] && { cp -r "$AQUI/$a" "$PASTA/"; continue; }
   [ -e "$AQUI/$a" ] && cp "$AQUI/$a" "$PASTA/$a.novo" && mv -f -- "$PASTA/$a.novo" "$PASTA/$a"; done
 mkdir -p "$ICONES"; cp "$AQUI"/icones/menu/*.svg "$ICONES/" # os desenhos do rodapé do menu
@@ -103,7 +135,7 @@ por(){ # canal, propriedade, tipo, valor. Numa atualização não passa por cima
 cat > "$SERVICOS/$ID.service" <<X
 [D-BUS Service]
 Name=$ID
-Exec=/usr/bin/python3 "$PASTA/central-rapida.py" --gapplication-service
+Exec=/usr/bin/python3 -I "$PASTA/ligeiro.py" "$PASTA/central-rapida.py" --gapplication-service
 X
 # LibreOffice sem telas de boas-vindas e salvando no formato do Word. Com ele aberto não dá: fica para a próxima vez que ela entrar
 FALTA="$PASTA/falta-escritorio"
@@ -124,6 +156,12 @@ Name=Abrir a central com o mouse
 NoDisplay=true
 Exec=/usr/bin/python3 -I $PASTA/ao-passar.py
 X
+# o ícone do Bluetooth abre 40 segundos depois de entrar, para não disputar o HD com a área de trabalho. O Bluetooth liga igual.
+# Se já existe um arquivo da pessoa (que desligou nas Configurações, por exemplo), fica o dela
+AZUL=/etc/xdg/autostart/blueman.desktop
+[ ! -f $AZUL ] || [ -e "$INICIO/blueman.desktop" ] || { sed -e 's|^Exec=.*|Exec=sh -c "sleep 40; exec blueman-applet"|' -e '/^\[Desktop Entry\]/a X-Kit-Visual=1' $AZUL > "$PASTA/blueman.novo" &&
+  mv -f -- "$PASTA/blueman.novo" "$INICIO/blueman.desktop"; }
+botao_direito
 icone(){ # desenho do kit, ícones do próprio aplicativo que o Mint já traz (o primeiro que existir, no tamanho grande)
   local n d
   for n in ${2:-}; do for d in Mint-Y/apps/48@2x hicolor/128x128/apps hicolor/256x256/apps Mint-Y/apps/48; do
@@ -143,7 +181,7 @@ StartupNotify=${7:-false}
 X
 }
 atalho "$ID" "Central rápida" "gapplication launch $ID" "$(icone central)" "Settings"
-SITE="/usr/bin/python3 -I $PASTA/abrir-site.py" # vai para a aba que já está aberta, ou abre uma nova na mesma janela
+SITE="/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/abrir-site.py" # vai para a aba que já está aberta, ou abre uma nova na mesma janela
 atalho kit-powerpoint-online "PowerPoint na internet" "$SITE powerpoint" "$(icone apresentacoes ms-powerpoint)" "Office;Education" "slides;apresentação;trabalho" true
 atalho kit-word-online "Word na internet" "$SITE word" "$(icone textos ms-word)" "Office;Education" "texto;documento;redação;trabalho" true
 atalho kit-youtube-site "YouTube" "$SITE youtube" "$(icone videos 'web-google-youtube YouTube-youtube.com youtube')" "Network;Education" "vídeo;música;aula" true
@@ -173,9 +211,9 @@ simples mintinstall "Programas" "$(icone programas mintinstall)" "loja;instalar;
 simples xfce4-screenshooter "Tirar print" - "captura;tela;foto;recorte"
 # a janela de Configurações é a do kit. A do Mint continua no sistema e volta com --desfazer
 simples xfce-settings-manager "Configurações" - "ajustes;opções;painel de controle;som;volume;tela;brilho;letra;wi-fi;wifi;internet;rede;bluetooth;senha;foto;cor;tema;papel de parede;barra;mouse;teclado;impressora;imprimir;bateria;energia;segurança;atualizar;hora;data" \
-  "/usr/bin/python3 $PASTA/configuracoes.py"
+  "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py"
 # quem procura "som" no menu acha primeiro o que tem som no nome: cada página ganha o dela
-ajuste(){ atalho "kit-ajuste-$1" "$2" "/usr/bin/python3 $PASTA/configuracoes.py \"$3\"" "$4" Settings "$5" true; }
+ajuste(){ atalho "kit-ajuste-$1" "$2" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py \"$3\"" "$4" Settings "$5" true; }
 ajuste som "Volume e som" "Som" multimedia-volume-control "alto-falante;fone;microfone;mudo;áudio"
 ajuste tela "Tela, brilho e letras" "Tela" preferences-desktop-display "fonte;tamanho;monitor;projetor;luz;noite"
 ajuste rede "Wi-Fi e internet" "Rede e internet" preferences-system-network "wifi;rede;senha do wi-fi"
@@ -214,8 +252,9 @@ if [ "${X:--1}" -lt 0 ] || [ "${ALTO:-999}" -gt 620 ]; then
 tecla(){ por xfce4-keyboard-shortcuts "/commands/custom/$1" string "$2"; }
 PRINT="/usr/bin/python3 -I $PASTA/tirar-print.py"
 tecla "Print" "$PRINT -f"; tecla "<Alt>Print" "$PRINT -w"; tecla "<Shift>Print" "$PRINT -r"; tecla "<Super>Print" "$PRINT -f"; tecla "<Shift><Super>s" "$PRINT -r"
-tecla "<Primary><Alt>Delete" "xfce4-taskmanager"; tecla "<Primary><Shift>Escape" "xfce4-taskmanager"; tecla "<Super>e" "thunar"; tecla "<Super>l" "xflock4"
-tecla "<Super>a" "gapplication launch $ID"; tecla "<Super>i" "/usr/bin/python3 $PASTA/configuracoes.py"
+FECHAR="/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py \"Fechar programa travado\""
+tecla "<Primary><Alt>Delete" "$FECHAR"; tecla "<Primary><Shift>Escape" "$FECHAR"; tecla "<Super>e" "thunar"; tecla "<Super>l" "xflock4"
+tecla "<Super>a" "gapplication launch $ID"; tecla "<Super>i" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py"
 janela(){ # tecla, ação. Com duas teclas na mesma ação o Xfce só obedece uma, então as outras saem. O menu na tecla Windows é do ao-passar.py
   local c=xfce4-keyboard-shortcuts p dela; dela="$(xfconf-query -c $c -p "/xfwm4/custom/$1" 2>/dev/null)"
   [ -n "$ATUALIZAR" ] && [ -n "$dela" ] && [ "$dela" != "$2" ] && return 0 # a pessoa usa esta tecla para outra coisa

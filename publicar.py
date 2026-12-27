@@ -21,7 +21,9 @@ import zipfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 KIT, PUBLICADO = AQUI + "/kit", AQUI + "/publicado"
 PRECISA = ("montar-visual.sh", "migrar.sh", "central-rapida.py", "configuracoes.py", "posicao.py", "seguranca.py", "atualizar.py", "chave", "icones/menu.svg", "icones/central-nova.svg",
-           "atualizador/kit-sistema", "atualizador/instalar-atualizador.sh", "desempenho/instalar-desempenho.sh", "desempenho/62-kit-pendrive.rules",
+           "atualizador/kit-sistema", "atualizador/instalar-atualizador.sh", "desempenho/instalar-desempenho.sh", "desempenho/62-kit-pendrive.rules", "ligeiro.py", "janelas.py",
+           "desempenho/ligar/instalar-ligar.sh", "desempenho/ligar/entrar-sem-esperar-rede.service", "desempenho/ligar/kit-ligar-guarda", "desempenho/ligar/kit-adiantar", "desempenho/ligar/vez",
+           "desempenho/medir/instalar-medir.sh", "desempenho/medir/kit-medir-ligada", "desempenho/fundo/instalar-fundo.sh", "desempenho/fundo/kitfundo.slice",
            "tela-de-bloqueio/instalar-bloqueio.sh", "tela-de-bloqueio/tela.py", "tela-de-bloqueio/kit-tela", "tema.py", "seguranca/instalar-seguranca.sh", "seguranca/policies.json",
            "ao-passar.py", "abrir-site.py", "tirar-print.py", "escritorio.py", "programa-do-windows.py", "abertura.py", "abertura/instalar-abertura.sh", "abertura/ponto.png", "abertura/pintar.sh")
 
@@ -46,7 +48,7 @@ def conferir_fonte():
             dados = arq.read()
         if b"PRIVATE KEY" in dados:
             sys.exit("Tem uma chave secreta em %s. Tire antes de publicar." % nome)
-        if nome.endswith(".py") or nome == "atualizador/kit-sistema":
+        if nome.endswith(".py") or nome in ("atualizador/kit-sistema", "desempenho/ligar/kit-adiantar"):
             ast.parse(dados)
         elif nome.endswith(".sh"):
             subprocess.run(["bash", "-n", caminho], check=True)

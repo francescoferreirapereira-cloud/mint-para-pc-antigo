@@ -57,9 +57,9 @@
       "media.mediasource.vp9.enabled": { "Value": false, "Status": "default" },
       "browser.tabs.unloadOnLowMemory": { "Value": true, "Status": "default" },
       "browser.low_commit_space_threshold_percent": { "Value": 10, "Status": "default", "Type": "number" },
-      "browser.sessionstore.interval": { "Value": 60000, "Status": "default", "Type": "number" },
       "browser.uidensity": { "Value": 1, "Status": "default", "Type": "number" },
-      "browser.compactmode.show": { "Value": true, "Status": "default" }
+      "browser.compactmode.show": { "Value": true, "Status": "default" },
+      "dom.ipc.processPrelaunch.fission.number": { "Value": 1, "Status": "default", "Type": "number" }
     }
   }
 }

@@ -31,10 +31,11 @@ zram junto com swap no HD, swappiness 10, `min_ttl_ms`, preload, `mitigations=of
 
 ## Onde fica cada coisa
 - `central-rapida.py`: janela, cores, fotos. Páginas extras são arquivos ao lado com `NOME`, `DICA` e `pagina(central)`.
-- `posicao.py`: único lugar que configura painéis. Painel 1, 3 e 4 = barra; 2 = dock.
+- `posicao.py`: único lugar que configura painéis. Painel 1, 3 e 4 = barra; 2 = dock. Escondida, a dock deixa um risquinho na beirada: é a janela `XfcePanelWindowHidden` do painel.
 - `configuracoes.py`: a janela de Configurações, com busca. Usa as funções e as páginas da central. É ela que o menu, a busca e Windows + I abrem;
   a do Mint (`xfce4-settings-manager`) fica escondida, em Mais ajustes. Numa volta para a versão 5 ela abre a do Mint sozinha.
 - `seguranca.py`, `atualizar.py`, `abertura.py`: páginas extras. A troca da senha do PC fica em `configuracoes.py` (`trocar_senha`, que chama o `passwd`). `ao-passar.py`: abre a central com o mouse em cima do botão, e o menu na tecla Windows.
+- `janelas.py`: lista, fecha e força as janelas, para a página "Fechar programa travado" (Ctrl + Alt + Del).
 - `abrir-site.py`: os ícones do YouTube, Word e PowerPoint vão para a aba que já está aberta. `tirar-print.py`: as teclas de print.
   `escritorio.py`: LibreOffice sem boas-vindas, salvando como o Word e com os desenhos dos botões claros quando as janelas são escuras. `programa-do-windows.py`: explica o que fazer com um .exe.
 - `abertura/`: a foto e a frase que aparecem ao ligar. Só entra se a pessoa pedir na central, com senha. A foto e a frase
@@ -43,8 +44,18 @@ zram junto com swap no HD, swappiness 10, `min_ttl_ms`, preload, `mitigations=of
   e o `kit-sistema --abertura` recusa. Para soltar: `sudo mv /etc/kit-notebook/abertura-fixa /etc/kit-notebook/abertura-solta`.
 - `tema.py`: gera em `~/.themes/Kit-...` o tema das janelas. As cores "Programas" e "Pastas" são variantes do Mint-Y.
   Limite conhecido: programa aberto como administrador não enxerga essa pasta e aparece no visual padrão do GTK.
-- `tela-de-bloqueio/tela.py`: tela de entrada e de bloqueio. Quando a senha é trocada ela esquece o tamanho da velha: a primeira vez é com Enter. O `gtk.css` e o `lightdm-gtk-greeter.conf` são da de reserva.
+- `tela-de-bloqueio/tela.py`: tela de entrada e de bloqueio. Quando a senha é trocada ela esquece o tamanho da velha: na primeira vez entra sozinha 1,5 s depois da última tecla. O `gtk.css` e o `lightdm-gtk-greeter.conf` são da de reserva.
+- `ligeiro.py`: abre os programas do kit com o Python já traduzido (guarda em `__pycache__`, ao lado deles). Comando novo do kit passa por ele.
+  Os desenhos prontos da central ficam em `pinturas/`, na pasta do kit montado, e se refazem sozinhos.
 - `desempenho/`, `tela-de-bloqueio/`, `seguranca/`, `atualizador/`: partes do sistema. Se um arquivo delas mudar, o notebook pede a senha para terminar.
+  O `kit-sistema` só atualiza parte que já está no notebook: **parte nova nunca chega por atualização**. Coisa nova do sistema vai dentro de uma
+  que já existe, numa pasta com o seu `instalar-NOME.sh`, que guarda uma cópia dele em `/usr/local/lib/kit-ligar`. Assim, voltar para uma versão que não a tinha tira ela.
+- `desempenho/ligar/`: ligar mais rápido. `systemd-user-sessions.service` em `/etc` é o arquivo perigoso: vazio, ninguém entra. Por isso é escrito por
+  último, de uma vez, e o `kit-ligar-guarda` tira tudo depois de três ligadas ruins. Aí ele não volta numa atualização: conserto novo ganha outro número em `vez`.
+  `medir/` anota o tempo de cada ligada em `/var/lib/kit-medidas/resumo.txt` (vai no relatório). `fundo/` deixa as tarefas do sistema para depois.
+  `kit-adiantar` lê de uma vez, na ordem do disco, os arquivos que toda ligada usa. Ele aprende sozinho em duas ligadas (`lista-1` é a tela de
+  senha, `lista-2` é a área de trabalho), então a primeira ligada boa é a terceira. As listas ficam em `/var/lib/kit-ligar`, só no notebook.
+  Depois delas ele lê o Firefox inteiro, com prioridade parada. Pedido de leitura (`WILLNEED`) maior que 128 KB é cortado pelo Linux sem avisar: peça aos pedaços.
 
 ## Mudança de configuração que já existe
 `--atualizar` só acrescenta o que falta e respeita o que a pessoa mudou. Para mudar um valor que já existe, use `kit/migrar.sh`. Ele recebe o número da versão que estava montada e roda antes do `posicao.py --atualizar`:
@@ -59,6 +70,7 @@ Ele pode rodar mais de uma vez e também roda em quem pula versões. Mantenha os
 `sudo testes/laboratorio.sh` monta um sistema de mentira numa pasta (precisa de debootstrap, uns 10 minutos na primeira vez). Depois:
 - `testes/conferir.sh`, sempre: instala, troca cor e posição, tenta enganar o atualizador, corta a luz no meio, volta e desfaz.
 - `testes/tecla-windows.sh`, `testes/mouse-na-central.sh` e `testes/abrir-site.sh` (precisa do Firefox): se mexeu nessas partes.
+- `testes/paginas-novas.sh`: Fechar programa travado, volume de cada programa, Sobre este notebook e o botão direito da área de trabalho.
 - `testes/tela-de-senha.sh`: se mexeu na tela de senha. Só numa máquina virtual; leia o começo do arquivo.
 
 Se mexeu em `abertura/`, teste numa máquina virtual que liga de verdade, cortando a luz no meio e logo depois da troca. As fotos ficam em `testes/saida/`.

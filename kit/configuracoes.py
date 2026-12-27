@@ -16,6 +16,7 @@ import functools
 import glob
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -91,6 +92,10 @@ DESENHOS = {
     "calendario": "M4 6H20V20H4ZM4 10H20M8 3V7M16 3V7",
     "idioma": "M12 3A9 9 0 1 0 12 21A9 9 0 0 0 12 3ZM3 12H21M12 3C8 8 8 16 12 21C16 16 16 8 12 3Z",
     "celular": "M8 3H16A1.5 1.5 0 0 1 17.5 4.5V19.5A1.5 1.5 0 0 1 16 21H8A1.5 1.5 0 0 1 6.5 19.5V4.5A1.5 1.5 0 0 1 8 3ZM11 18H13",
+    "memoria": "M3 8H21V16H3ZM7 16V19M12 16V19M17 16V19M8 11.5V12.5M12 11.5V12.5M16 11.5V12.5",
+    "hd": "M5 3H19V21H5ZM12 6.5A4 4 0 1 0 12 14.5A4 4 0 0 0 12 6.5ZM12 10.5H12.01M8.5 18H15.5",
+    "sobre": "M12 3A9 9 0 1 0 12 21A9 9 0 0 0 12 3ZM12 11V16.5M12 7.5V7.6",
+    "parar": "M8 3H16L21 8V16L16 21H8L3 16V8ZM9.5 9.5L14.5 14.5M14.5 9.5L9.5 14.5",
     "vai": "M9 5L16 12L9 19",
 }
 
@@ -189,7 +194,7 @@ def classe(peca, *nomes):
 
 @functools.lru_cache(maxsize=24)
 def pintura(svg):
-    return GdkPixbuf.Pixbuf.new_from_stream(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(svg.encode())), None)
+    return nucleo.pintura(svg)
 
 
 def de_svg(svg):
@@ -850,7 +855,7 @@ def ao_mudar_som(peca, funcao):
             return
         if linha is None or not _som["querem"]:
             return
-        if re.search(r" on (sink|source|card|server) #", linha):
+        if re.search(r" on (sink|sink-input|source|card|server) #", linha):
             if _som["espera"]:
                 GLib.source_remove(_som["espera"])
             _som["espera"] = GLib.timeout_add(250, acalmou)
@@ -953,6 +958,51 @@ def controle_saida(janela, diz):
     return caixa
 
 
+def volume_dos_programas(janela):
+    """Um cartão por programa que está tocando agora: só esses o sistema conhece. O Firefox com três vídeos é um cartão só."""
+    fora, lista, recado = caixa_em_pe(), caixa_em_pe(), rotulo("", "dica", quebra=True)
+    barras, tocando = {}, {}
+
+    def cartao_do_programa(nome):
+        def mudar(valor):
+            for numero in tocando.get(nome, ((), 0))[0]:
+                nucleo.rodar(["pactl", "set-sink-input-volume", str(numero), "%d%%" % valor])
+
+        def controle(_, __):
+            barras[nome] = barrinha(0, 100, 5, mudar)
+            return barras[nome]
+
+        return janela.cartao(Linha("som", nome, controle=controle))
+
+    def leu(certo, texto):
+        tocando.clear()
+        try:
+            sons = json.loads(texto) if certo else []
+        except ValueError:
+            sons = []
+        for som in sons:
+            nome = (som.get("properties") or {}).get("application.name") or "Outro programa"
+            altos = [int(canal["value_percent"].strip(" %")) for canal in (som.get("volume") or {}).values()]
+            numeros, alto = tocando.get(nome, ([], 0))
+            tocando[nome] = numeros + [som["index"]], max(altos + [alto])
+        if set(tocando) != set(barras):
+            esvaziar(lista)
+            barras.clear()
+            for nome in sorted(tocando):
+                lista.pack_start(cartao_do_programa(nome), False, False, 0)
+            lista.show_all()
+            janela.arrumar()
+        for nome, (_, alto) in tocando.items():
+            barras[nome].acompanhar(min(100, alto))
+        recado.set_text("O volume do notebook continua valendo para todos." if tocando else
+                        "Nenhum programa está tocando agora. Comece uma música ou um vídeo, e ele aparece aqui.")
+
+    fora.pack_start(recado, False, False, 0)
+    fora.pack_start(lista, False, False, 0)
+    ao_mudar_som(fora, lambda: nucleo.rodar(["pactl", "-f", "json", "list", "sink-inputs"], se_viva(fora, leu)))
+    return fora
+
+
 def controle_testar(janela, diz):
     som = next((s for s in SONS if os.path.exists(s)), None)
     return acoes(("Tocar", lambda: nucleo.rodar(["paplay", som])))
@@ -965,7 +1015,8 @@ def pagina_som(_):
         Linha("cabo", "Onde o som sai", "Conferindo...", "saída não fone caixa tv hdmi bluetooth alto-falante", controle_saida),
         Linha("nota", "Testar o som", "Toca um som curto", "não sai problema", controle_testar, aqui=any(map(os.path.exists, SONS))),
         Linha("microfone", "Microfone", "O volume da sua voz nas chamadas", "gravar voz aula chamada", controle_volume("source")),
-        abre_programa("mais", "Volume de cada programa", "Um mais alto que o outro", "som áudio misturador controle", "org.pulseaudio.pavucontrol", "pavucontrol"),
+        Linha("mais", "Volume de cada programa", "Um mais alto que o outro", "som áudio misturador controle mixer",
+              abre=lambda j: j.ir("Volume de cada programa"), aqui=bool(shutil.which("pactl"))),
     ]
 
 
@@ -1129,8 +1180,10 @@ def pagina_barra(janela):
               controle=lambda j, d: escolha([(nome, valor) for valor, nome in POSICAO.ESTILOS.items()], agora["barra"], lambda v: j.mudar_barra(estilo_barra=v))),
         Linha("tamanho", "Tamanho dos ícones", "Do menor para o maior", "dock grande pequeno aumentar",
               controle=lambda j, d: barrinha(1, len(POSICAO.TAMANHOS), 1, lambda v: j.mudar_barra(tamanho=int(v)), agora["tamanho"], parar=True)),
-        Linha("sumir", "Esconder sozinha", "Some quando uma janela precisa do lugar. Volta com o mouse na beirada da tela.", "dock sumir aparecer",
+        Linha("sumir", "Esconder sozinha", "Some quando uma janela precisa do lugar. Volta com o mouse no risquinho da beirada.", "dock sumir aparecer",
               controle=lambda j, d: interruptor(lambda sim: j.mudar_barra(esconder_dock=sim, escolheu_esconder=True), agora["esconder"])),
+        Linha("barra", "Arrumar a barra", "Se um pedaço dela sumiu ou saiu do lugar", "consertar voltar perdi tirou apagou menu relógio dock wi-fi som quebrou",
+              controle=lambda j, d: acoes(("Arrumar", j.mudar_barra))),
     ]
 
 
@@ -1153,6 +1206,7 @@ def pagina_programas(_):
     return [
         abre_programa("loja", "Instalar ou tirar programas", "Os do Mint, conferidos", "baixar jogo aplicativo desinstalar remover loja", "mintinstall"),
         Linha("ligar", "Abrem sozinhos ao entrar", "Com menos programas, liga mais rápido", "iniciar inicialização automático lento", abre=lambda j: j.ir("Abrem ao entrar")),
+        Linha("parar", "Fechar programa travado", "Quando algo para de responder", "travou travando não responde encerrar", abre=lambda j: j.ir("Fechar programa travado")),
         abre_programa("mais", "Programas preferidos", "Qual abre site, foto, vídeo e texto", "padrão navegador firefox word excel powerpoint pdf abrir com", "xfce4-mime-settings"),
         abre_programa("impressora", "Impressora", "Colocar uma ou ver o que está na fila", "imprimir papel tinta scanner", "system-config-printer"),
         Linha("estudo", "Modo estudo", "Nenhum aviso aparece na tela", "notificação silêncio foco não perturbe", controle_estudo),
@@ -1163,6 +1217,59 @@ def pagina_programas(_):
 
 
 # o que veio com o Mint e dá para desligar sem estragar nada. O resto, que o sistema precisa, não aparece na lista
+JANELAS = [sys.executable, "-I", AQUI + "/ligeiro.py", AQUI + "/janelas.py"]
+
+
+def programas_abertos(janela):
+    """O que ela procura quando algo trava: a lista do que está aberto, com um botão que fecha. Só força depois de tentar por bem."""
+    fora, lista, recado = caixa_em_pe(), caixa_em_pe(), rotulo("Conferindo...", "dica", quebra=True)
+    tentou = set()
+
+    def cartao_do_programa(numero, titulo, programa):
+        travou = numero in tentou
+
+        def fechar():
+            linha.dica.set_text("Fechando...")
+            linha.dica.show()
+            nucleo.rodar(JANELAS + ["forcar" if travou else "fechar", str(numero)])
+            tentou.add(numero)
+            GLib.timeout_add(1000 if travou else 3000, conferir)
+
+        dica = "Não fechou. Veja se ele está perguntando alguma coisa. Forçar perde o que não foi salvo." if travou else ""
+        linha = Linha("programas", titulo, dica, controle=lambda *_: acoes(("Forçar" if travou else "Fechar", fechar)))
+        if Gtk.IconTheme.get_default().has_icon(programa.lower()):
+            linha.imagem = Gio.ThemedIcon.new(programa.lower())
+        linha = janela.cartao(linha)
+        return linha
+
+    def leu(certo, texto):
+        try:
+            abertos = [j for j in json.loads(texto) if j["programa"].lower() != "xfce-settings-manager"] if certo else []  # menos esta
+        except ValueError:
+            abertos = []
+        esvaziar(lista)
+        for aberto in abertos:
+            lista.pack_start(cartao_do_programa(aberto["janela"], aberto["titulo"], aberto["programa"]), False, False, 0)
+        lista.show_all()
+        janela.arrumar()
+        recado.set_text("Feche o que travou. O resto continua como está." if abertos else "Nenhum programa aberto.")
+
+    leu = se_viva(fora, leu)
+
+    def conferir():
+        nucleo.rodar(JANELAS, leu)
+        return False
+
+    fora.pack_start(recado, False, False, 0)
+    fora.pack_start(lista, False, False, 0)
+    conferir()
+    return fora
+
+
+def pagina_abertos(_):
+    return [abre_programa("mais", "Ver tudo o que está rodando", "O Gerenciador de tarefas do Mint", "monitor do sistema processos", "xfce4-taskmanager")]
+
+
 CONHECIDOS = {
     "blueman": ("Bluetooth", "O desenho dele perto do relógio"),
     "mintupdate": ("Aviso de atualizações do Mint", "O escudo perto do relógio"),
@@ -1300,7 +1407,7 @@ def controle_numeros(janela, diz):
 TECLAS = (("Windows", "Abre o menu"), ("Windows + A", "Abre a central rápida"), ("Windows + I", "Abre esta tela"), ("Windows + E", "Abre os arquivos"),
           ("Windows + L", "Bloqueia, com senha para voltar"), ("Windows + D", "Mostra a área de trabalho; de novo, volta tudo"),
           ("Windows + seta para o lado", "Põe a janela em metade da tela"), ("Windows + seta para cima", "Janela na tela inteira"),
-          ("Print", "Copia a tela e guarda em Imagens", "captura foto"), ("Windows + Shift + S", "Copia só um pedaço da tela", "captura recorte foto"), ("Ctrl + Alt + Del", "Fecha programa travado", "travou travando gerenciador de tarefas"),
+          ("Print", "Copia a tela e guarda em Imagens", "captura foto"), ("Windows + Shift + S", "Copia só um pedaço da tela", "captura recorte foto"), ("Ctrl + Alt + Del", "Fecha programa travado"),
           ("Alt + rodinha do mouse", "Aumenta a tela, como uma lupa"))
 
 
@@ -1516,10 +1623,56 @@ def pagina_seguranca(_):
     ]
 
 
+def conteudo(caminho):
+    try:
+        with open(caminho, encoding="utf-8", errors="replace") as arq:
+            return arq.read().replace("\0", "").strip()
+    except OSError:
+        return ""
+
+
+def tempo_de_ligar():
+    """Quanto demorou até a tela de senha da última vez, e a média das vezes de antes de o kit cuidar disso."""
+    ligadas = {"sim": [], "nao": []}
+    for linha in conteudo("/var/lib/kit-medidas/resumo.txt").splitlines():
+        achou = re.search(r" senha=(\d+)\S* .*\brapido=(sim|nao)", linha)
+        if achou:
+            ligadas[achou.group(2)].append(int(achou.group(1)))
+    antes, agora = ligadas["nao"], ligadas["sim"] or ligadas["nao"]
+    if not agora:
+        return ""
+    texto = "%d segundos até a tela de senha" % agora[-1]
+    return texto + ". Antes eram uns %d" % (sum(antes) / len(antes)) if ligadas["sim"] and antes else texto
+
+
+def pagina_sobre(_):
+    def virgula(numero):
+        return ("%.1f" % numero).replace(".", ",").replace(",0", "")
+
+    modelo = " ".join(conteudo("/sys/class/dmi/id/" + nome) for nome in ("sys_vendor", "product_name")).strip()
+    chip = re.search(r"model name\s*: (.*)", conteudo("/proc/cpuinfo"))
+    chip = re.sub(r"\((R|TM|tm)\)|\bCPU\b|@.*|\s+(?=\s)", "", chip.group(1)).strip() if chip else ""
+    memoria = {nome: int(valor) / 2 ** 20 for nome, valor in re.findall(r"(Mem\w+):\s+(\d+) kB", conteudo("/proc/meminfo"))}
+    total, _, livre = shutil.disk_usage(os.path.expanduser("~"))
+    sistema = re.search(r'PRETTY_NAME="(.*)"', conteudo("/etc/os-release"))
+    versao = re.search(r'"numero": *(\d+)', conteudo(AQUI + "/versao.json"))
+    return [linha for linha in (
+        Linha("tampa", "Computador", modelo),
+        Linha("raio", "Processador", chip),
+        Linha("memoria", "Memória", "%d GB, com %s GB livres agora" % (math.ceil(memoria.get("MemTotal", 0)), virgula(memoria.get("MemAvailable", 0)))),
+        Linha("hd", "Espaço para guardar coisas", "Sobram %s GB de %s GB" % (virgula(livre / 1e9), virgula(total / 1e9))),
+        Linha("programas", "Sistema", sistema.group(1) if sistema else ""),
+        Linha("cores", "Visual do notebook", "Versão " + versao.group(1) if versao else ""),
+        Linha("relogio", "Da última vez, ligou em", tempo_de_ligar()),
+    ) if linha.dica]
+
+
 def pagina_atualizacoes(_):
     return [
         abre_programa("atualizar", "Programas e sistema", "O Gerenciador de Atualizações do Mint", "atualizar mint firefox", "mintupdate"),
         abre_programa("mais", "Peças do computador", "O Gerenciador de Drivers do Mint", "driver placa de vídeo wifi", "mintdrivers"),
+        Linha("sobre", "Sobre este notebook", "Que computador é, memória, espaço e versão", "este pc modelo marca processador sistema informações sobre windows quanto demora ligar",
+              abre=lambda j: j.ir("Sobre este notebook")),
     ]
 
 
@@ -1537,11 +1690,14 @@ PAGINAS = {
     "Conta": Pagina(pagina_conta, "conta"),
     "Segurança": Pagina(pagina_seguranca, "seguranca", cima=topo_da_seguranca, palavras="vírus antivírus proteção firewall seguro está tudo certo cópia backup restaurar pendrive hd disco espaço armazenamento memória cheio"),
     "Atualizações": Pagina(pagina_atualizacoes, "atualizar", cima=lambda j: j.pagina_de_la("atualizar"), palavras="versão nova novidades voltar relatório ajuda windows update"),
+    "Volume de cada programa": Pagina(nada, antes="Som", cima=volume_dos_programas),
+    "Sobre este notebook": Pagina(pagina_sobre, antes="Atualizações"),
     "Redes por perto": Pagina(nada, antes="Rede e internet", cima=redes_por_perto),
     "Programas e pastas": Pagina(pagina_partes, antes="Personalização"),
     "Barra e dock": Pagina(pagina_barra, antes="Personalização", cima=lugar_da_barra),
     "Tela de ligar": Pagina(nada, antes="Personalização", cima=lambda j: j.pagina_de_la("abertura")),
     "Abrem ao entrar": Pagina(pagina_ao_entrar, antes="Programas", cima=explica_ao_entrar),
+    "Fechar programa travado": Pagina(pagina_abertos, antes="Programas", cima=programas_abertos, palavras="gerenciador de tarefas"),
     "Mais ajustes": Pagina(outros_ajustes, antes="Programas"),
     "Teclas que ajudam": Pagina(pagina_teclas, antes="Teclado e mouse"),
     "Trocar a senha": Pagina(nada, antes="Segurança", cima=trocar_senha),
@@ -1579,7 +1735,7 @@ class Janela(Gtk.ApplicationWindow):
         self._fila, self._fazendo, self._cor, self._barra = {}, False, {}, {}  # trocas que ainda não terminaram
         self._largura = 0
         classe(self, "ajustes")
-        self.set_icon_name("org.xfce.settings.manager")
+        self.por_icone("org.xfce.settings.manager")
         self.set_position(Gtk.WindowPosition.CENTER)
         self._medida = self.tamanho()
         self.set_default_size(*self._medida)
@@ -1610,6 +1766,21 @@ class Janela(Gtk.ApplicationWindow):
         tudo.pack_start(folha, True, True, 0)
         tudo.show_all()
         self.montar_lado()
+
+    def por_icone(self, nome):
+        """O mesmo que set_icon_name, com os tamanhos já prontos (veja nucleo.guardada)."""
+        tema, prontos = Gtk.IconTheme.get_default(), []
+        try:
+            for lado in tema.get_icon_sizes(nome):
+                achado = tema.lookup_icon(nome, 48 if lado < 0 else lado, 0)
+                arquivo = achado.get_filename()
+                prontos.append(nucleo.guardada("icone %s %d %d" % (arquivo, os.stat(arquivo).st_mtime_ns, lado), achado.load_icon))
+        except (AttributeError, GLib.Error, OSError, TypeError):  # tema sem esse ícone
+            prontos = []
+        if prontos:
+            self.set_icon_list(prontos)
+        else:
+            self.set_icon_name(nome)
 
     def tamanho(self):
         area, letras = nucleo.area_livre(), nucleo.letras()
@@ -1712,11 +1883,17 @@ class Janela(Gtk.ApplicationWindow):
         if velho:
             velho.destroy()
         dentro = Gtk.Box(spacing=11)
+        rosto = os.path.expanduser("~/.face")
+
+        def pintar_agora():
+            bruto = nucleo.ajustar_foto(rosto, 88, 88).save_to_bufferv("png", [], [])[1]
+            return nucleo.ler_svg('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="44" height="44"><clipPath id="r">'
+                                  '<circle cx="22" cy="22" r="22"/></clipPath><image width="44" height="44" clip-path="url(#r)" xlink:href="data:image/png;base64,%s"/></svg>'
+                                  % base64.b64encode(bruto).decode())
+
         try:
-            bruto = nucleo.ajustar_foto(os.path.expanduser("~/.face"), 88, 88).save_to_bufferv("png", [], [])[1]
-            foto = de_svg('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="44" height="44"><clipPath id="r">'
-                          '<circle cx="22" cy="22" r="22"/></clipPath><image width="44" height="44" clip-path="url(#r)" xlink:href="data:image/png;base64,%s"/></svg>'
-                          % base64.b64encode(bruto).decode())
+            dela = os.stat(rosto)
+            foto = Gtk.Image.new_from_pixbuf(nucleo.guardada("rosto %d %d" % (dela.st_mtime_ns, dela.st_size), pintar_agora))
         except (GLib.Error, OSError):  # a pessoa não escolheu nenhuma
             foto = desenho("conta", 40)
         dentro.pack_start(foto, False, False, 0)

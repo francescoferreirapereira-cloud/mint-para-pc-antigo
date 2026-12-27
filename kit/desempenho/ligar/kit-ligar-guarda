@@ -1,0 +1,39 @@
+#!/bin/sh
+# Vigia as mudanças da ligada. "comecou" roda ao ligar e conta; "chegou" roda com a tela de senha aberta, confere e zera a conta.
+# Se o computador ligar 3 vezes seguidas sem dar certo, tira tudo sozinho: vale na ligada seguinte.
+# "chegou" também cuida da leitura adiantada. Para fazer as listas certas, ela aprende em duas ligadas sem adiantar nada:
+# na primeira acha tudo o que foi usado, na segunda separa o que é da tela de senha. Da terceira em diante, adianta. Uma vez por mês, aprende de novo.
+D=/var/lib/kit-ligar; P=/usr/local/lib/kit-ligar; CONTA=$D/conta; LOG=/var/log/lightdm/seat0-greeter.log
+n="$(cat "$CONTA" 2>/dev/null)"; case "$n" in ''|*[!0-9]*) n=0;; esac
+deu_certo(){ # a tela de senha está de pé, deixa entrar, e a rede ligou
+  systemctl is-active --quiet lightdm.service && systemctl is-active --quiet systemd-user-sessions.service && [ ! -e /run/nologin ] &&
+    { systemctl is-active --quiet NetworkManager.service || ! systemctl is-enabled --quiet NetworkManager.service 2>/dev/null; } &&
+    loginctl list-sessions --no-legend | grep -q seat0; }
+quantas(){ grep -c 'kit-tela: aberta' "$LOG" 2>/dev/null; } # a tela de senha do kit anota ali cada vez que abre, e o registro guarda as ligadas de antes
+tela(){ # espera a desta ligada aparecer. No máximo um minuto
+  antes="$(cat /run/kit-ligar-telas 2>/dev/null)"; i=0
+  until [ "$(quantas)" -gt "${antes:-0}" ] 2>/dev/null; do i=$((i + 1)); [ "$i" -lt 60 ] || return 0; sleep 1; done; }
+case "${1:-}" in
+  comecou)
+    quantas > /run/kit-ligar-telas
+    if [ "$n" -ge 3 ]; then
+      echo 0 > "$CONTA"; cp "$P/vez" "$D/voltou-sozinho"; sync
+      exec /bin/sh "$P/instalar-ligar.sh" --desfazer
+    fi
+    echo $((n + 1)) > "$CONTA";;
+  chegou)
+    tela
+    if [ -e "$D/lista-2" ]; then "$P/kit-adiantar" ler 2; "$P/kit-adiantar" ler firefox & # enquanto a pessoa digita a senha
+    elif [ -e "$D/achados" ]; then "$P/kit-adiantar" marcar; fi
+    i=0; until deu_certo; do i=$((i + 1)); [ "$i" -lt 20 ] || exit 0; sleep 10; done
+    echo 0 > "$CONTA"
+    if [ -e "$D/lista-2" ]; then
+      if [ -n "$(find "$D/lista-2" -mtime -30)" ]; then wait; exit 0; fi
+      mv -f -- "$D/lista-2" "$D/lista-2.velha"; mv -f -- "$D/lista-1" "$D/lista-1.velha" # um mês depois o sistema já mudou de arquivos: aprende de novo
+    fi
+    # falta ver o que a área de trabalho usa ao abrir: espera a pessoa entrar, no máximo 15 minutos
+    i=0; until pgrep -x xfce4-panel >/dev/null; do i=$((i + 1)); [ "$i" -lt 45 ] || exit 0; sleep 20; done
+    sleep 90
+    "$P/kit-adiantar" procurar;;
+esac
+exit 0

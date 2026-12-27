@@ -9,6 +9,7 @@ Roda como administrador, então não confia na pasta da pessoa: lê o pacote uma
 chave de /etc/kit-notebook, que só o administrador muda, e trabalha numa cópia própria.
 """
 import fcntl
+import glob
 import hashlib
 import io
 import json
@@ -23,6 +24,7 @@ CHAVE = "/etc/kit-notebook/chave"
 BASE = "/var/lib/kit-notebook"
 FEITO = BASE + "/sistema.json"
 FIXA = "/etc/kit-notebook/abertura-fixa"  # existe: a abertura foi escolhida por quem montou o notebook e não muda pela central
+GUARDADOS = "/usr/local/lib/kit-ligar"  # instaladores das pastas de dentro do desempenho: cada um sabe se desfazer
 LIMITE = 8 * 1024 * 1024
 # parte: arquivo que mostra que está instalada, instalador, respostas que contam como certo
 PARTES = {
@@ -130,6 +132,14 @@ def abertura(origem, imagem, dona, copia, ambiente):
     return 0
 
 
+def tirar_sobras(nova, ambiente):
+    """Quem volta para uma versão mais velha volta de verdade: o que ela não tinha sai."""
+    for guardado in sorted(glob.glob(GUARDADOS + "/instalar-*.sh")):
+        nome = os.path.basename(guardado)
+        if not os.path.exists(os.path.join(nova, nome[len("instalar-"):-len(".sh")], nome)):
+            subprocess.run(["/bin/bash", guardado, "--desfazer"], cwd="/", env=ambiente, stdin=subprocess.DEVNULL)
+
+
 def principal():
     if os.getuid() != 0 or len(sys.argv) < 2:
         parar(__doc__)
@@ -159,6 +169,8 @@ def principal():
             if not os.path.isdir(nova) or not os.path.exists(sinal) or feito().get(parte) == marca_da_pasta(nova):
                 continue
             print("Atualizando: %s" % parte, flush=True)
+            if parte == "desempenho":
+                tirar_sobras(nova, ambiente)
             resposta = subprocess.run(["/bin/bash", os.path.join(nova, instalador), dona], cwd="/", env=ambiente,
                                       stdin=subprocess.DEVNULL).returncode
             if resposta in certos:
