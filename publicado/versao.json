@@ -1,15 +1,14 @@
 {
- "numero": 7,
- "data": "27/12/2026",
+ "numero": 8,
+ "data": "28/12/2026",
  "novidades": [
-  "Liga mais rápido: ele aprende em duas vezes e melhora na terceira",
-  "O Firefox abre mais rápido na primeira vez do dia",
-  "Programa travou? Ctrl + Alt + Del mostra o que dá para fechar",
-  "Volume separado para cada programa: Configurações, Som",
-  "Botão direito na área de trabalho troca o papel de parede",
-  "Sumiu um pedaço da barra? Configurações, Barra e dock, Arrumar",
-  "No fim ele pede a sua senha uma vez. É normal"
+  "Perdeu um arquivo? Abra o Menu e clique em Procurar arquivos. Ele olha até na lixeira",
+  "Foto do celular no fundo aparece inteira, e a barra pode pegar a cor dela",
+  "Trocou e não gostou? Aparece o botão Desfazer",
+  "O Menu ficou maior, e cresce junto com as letras",
+  "A fileira de programas pode se esconder até você encostar o mouse: Configurações, Barra e dock",
+  "Se no fim ele pedir a sua senha, é normal"
  ],
- "arquivo": "kit-7.zip",
- "sha256": "7ff5ee8e4a1d9a5da2518d5d4b9b511854e50c2beea7cdb06dfc1d807cf949c4"
+ "arquivo": "kit-8.zip",
+ "sha256": "9aad24414b7bcfdbe52f35e79f7d6a4fa5c2c36d1b826d63294d77d02a3e5721"
 }

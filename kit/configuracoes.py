@@ -54,6 +54,7 @@ DESENHOS = {
     "mudo": "M4 10V14H8L13 18V6L8 10ZM17 10L21 14M21 10L17 14",
     "cores": "M12 3A9 9 0 1 0 12 21C14 21 13.5 19 13 18C12.5 16.5 13.5 15.5 15 15.5H18C20 15.5 21 14 21 12A9 9 0 0 0 12 3Z"
              "M8 11H8.01M11 7.5H11.01M15.5 8.5H15.51",
+    "pincel": "M13 6L18 11M15.5 8.5L18 6A2.1 2.1 0 0 0 15 3L12.5 5.5M14 7L5 16L4 20L8 19L17 10",
     "programas": "M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z",
     "pasta": "M3 6H9L11 8H21V19H3Z",
     "teclado": "M3 6H21V18H3ZM7 10H7.01M11 10H11.01M15 10H15.01M8 14H16",
@@ -130,6 +131,8 @@ window.ajustes { color: {texto}; }
 .ajustes .cartao, .ajustes button.linha { background-color: {controle}; border: 1px solid {bloco}; border-radius: 12px; padding: 0 16px; min-height: 54px; }
 .ajustes button.linha:hover { background-color: {passou}; }
 .ajustes button.linha { -gtk-outline-radius: 12px; }
+.ajustes .volta { background-color: {bloco2}; border: 1px solid {trilho}; border-radius: 13px; padding: 7px 7px 7px 16px; }
+.ajustes .volta button.acao { background-color: {bloco}; }
 .ajustes .recado { background-color: {bloco}; border-radius: 12px; padding: 10px 16px; }
 .ajustes entry { background-image: none; background-color: {controle}; border: 1px solid {borda}; border-radius: 10px; color: {texto}; box-shadow: none;
   min-height: 38px; padding: 0 10px; caret-color: {texto}; }
@@ -137,13 +140,14 @@ window.ajustes { color: {texto}; }
 .ajustes entry image { color: {texto2}; }
 .ajustes entry selection { background-color: {destaque}; color: #ffffff; }
 .ajustes button.acao, .ajustes button.opcao { background-color: {bloco2}; border-radius: 9px; padding: 0 14px; min-height: 34px; }
-.ajustes button.opcao { background-color: {bloco}; }
+.ajustes button.opcao { background-color: {bloco}; border: 2px solid transparent; padding: 0 12px; min-height: 30px; }
 .ajustes button.acao label, .ajustes button.opcao label { font-size: 13px; }
 .ajustes button.acao:hover, .ajustes button.opcao:hover { background-color: {borda}; }
 .ajustes button.opcao:checked, .ajustes button.acao.principal { background-color: {destaque}; }
 .ajustes button.opcao:checked:hover, .ajustes button.acao.principal:hover { background-color: {destaque2}; }
 .ajustes button.opcao:checked label, .ajustes button.acao.principal label { color: #ffffff; }
 .ajustes button.opcao:checked, .ajustes button.acao.principal { outline-color: {texto}; }
+.ajustes button.opcao:checked { border-color: {claro}; }
 .ajustes button.lugar { background-color: {bloco}; border: 2px solid {bloco}; border-radius: 12px; padding: 10px 6px 8px 6px;
   outline-color: {texto}; outline-offset: 1px; -gtk-outline-radius: 14px; }
 .ajustes button.lugar label { font-size: 12px; }
@@ -164,6 +168,7 @@ window.ajustes { color: {texto}; }
 .ajustes scale:disabled { opacity: .45; }
 .ajustes scale trough { background-image: none; background-color: {trilho}; border: none; border-radius: 4px; min-height: 6px; box-shadow: none;
   outline-color: {texto}; outline-style: solid; outline-width: 2px; outline-offset: 7px; -gtk-outline-radius: 8px; }
+.ajustes scale value { color: {texto2}; font-size: 12px; margin-left: 10px; }
 .ajustes scale highlight { background-image: none; background-color: {claro}; border: none; border-radius: 4px; }
 .ajustes scale slider { background-image: none; background-color: {claro}; border: none; box-shadow: none; min-width: 16px; min-height: 16px; margin: -5px; border-radius: 9px; }
 .ajustes button.cor { border-radius: 10px; min-width: 24px; min-height: 24px; border: 3px solid transparent; background-clip: border-box;
@@ -260,6 +265,8 @@ def barrinha(minimo, maximo, passo, mudar, valor=None, parar=False):
     com parar=True, só quando a pessoa para de arrastar."""
     peca = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, minimo, maximo, passo)
     peca.set_draw_value(False)
+    peca.set_value_pos(Gtk.PositionType.RIGHT)
+    peca.connect("format-value", lambda _, agora: "%d%%" % agora)
     peca.set_size_request(250, -1)
     peca.set_valign(Gtk.Align.CENTER)
     estado = {"calado": False, "espera": 0, "mexeu": 0}
@@ -267,6 +274,7 @@ def barrinha(minimo, maximo, passo, mudar, valor=None, parar=False):
     def mostrar(novo):
         estado["calado"] = True
         peca.set_sensitive(novo is not None)
+        peca.set_draw_value(maximo == 100 and novo is not None)  # volume e brilho dizem o número
         peca.set_value(minimo if novo is None else novo)
         estado["calado"] = False
 
@@ -309,7 +317,8 @@ def barrinha(minimo, maximo, passo, mudar, valor=None, parar=False):
 
 
 def escolha(opcoes, atual, mudar, tipo="opcao"):
-    """Botões em que só um fica marcado. opcoes: (nome, valor). Valor que não está na lista deixa todos apagados."""
+    """Botões em que só um fica marcado. opcoes: (nome, valor). Valor que não está na lista deixa todos apagados.
+    tipo cor: bolinhas pintadas, e com o nome escrito a que tem valor None."""
     caixa = Gtk.Box(spacing=5 if tipo == "cor" else 6, valign=Gtk.Align.CENTER)
     nenhum, botoes = Gtk.RadioButton(), {}
     calado = {"sim": False}
@@ -317,7 +326,8 @@ def escolha(opcoes, atual, mudar, tipo="opcao"):
         botao = Gtk.RadioButton.new_from_widget(nenhum)
         botao.set_mode(False)
         botao.connect("toggled", lambda b, v=valor: b.get_active() and not calado["sim"] and mudar(v))
-        if tipo == "cor":
+        bolinha = tipo == "cor" and valor
+        if bolinha:
             tinta = Gtk.CssProvider()
             tinta.load_from_data(("button { background-color: %s; }" % valor[0]).encode())
             botao.get_style_context().add_provider(tinta, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
@@ -326,7 +336,7 @@ def escolha(opcoes, atual, mudar, tipo="opcao"):
             botao.get_accessible().set_name(nome)
         else:
             botao.add(nome if isinstance(nome, Gtk.Widget) else Gtk.Label(label=nome))
-        botoes[valor] = classe(botao, tipo)
+        botoes[valor] = classe(botao, "opcao" if tipo == "cor" and not bolinha else tipo)
         caixa.pack_start(botao, False, False, 0)
 
     def mostrar(valor):
@@ -723,15 +733,22 @@ LETRAS = (("Normal", 96), ("Grande", 110), ("Muito grande", 124))
 
 
 def controle_letras(janela, diz):
+    atual = ler("xsettings", "/Xft/DPI", 96)
+    atual = 96 if atual <= 0 else atual
+
+    def trocou(valor):
+        janela.lembrar("Letras trocadas", {"valor": ler("xsettings", "/Xft/DPI", 96)}, lambda antes: mudar(antes["valor"]))
+        mudar(valor)
+
     def mudar(valor):
+        POSICAO.menu_das_letras(valor)
         if valor == 96:
             xfce("ResetProperty", "ssb", "xsettings", "/Xft/DPI", False)
         else:
             por("xsettings", "/Xft/DPI", "i", valor)
         GLib.timeout_add(600, lambda: janela.pintar() and False)  # o menu e a barra têm o tamanho das letras escrito no tema
 
-    atual = ler("xsettings", "/Xft/DPI", 96)
-    return escolha(LETRAS, 96 if atual <= 0 else atual, mudar)
+    return escolha(LETRAS, atual, trocou)
 
 
 def controle_noite(janela, diz):
@@ -1028,13 +1045,11 @@ def controle_cor(parte):
         cores = [(nome, (tom, variante)) for nome, tom, variante in (nucleo.CORES if parte == "barra" else nucleo.CORES_JANELAS)]
         if parte == "barra":
             atual = next((valor for _, valor in cores if valor[0] == ajustes["cor"]), None)
-            peca = escolha(cores, atual, lambda valor: janela.pintar(cor=valor[0]), "cor")
+            peca = escolha(cores, atual, lambda valor: janela.pintar(cor=valor[0], da_foto=False), "cor")
             peca.pack_start(acoes(("Outra", lambda: outra_cor(janela, peca))), False, False, 2)
             return peca
-        atual = next((valor for _, valor in cores if valor[1] == ajustes[parte]), None)
-        peca = escolha(cores, atual, lambda valor: janela.pintar(**{parte: valor[1]}), "cor")
-        peca.pack_start(acoes(("Igual à barra", lambda: (peca.mostrar(None), janela.pintar(**{parte: None})))), False, False, 2)
-        return peca
+        atual = ajustes[parte] and next((valor for _, valor in cores if valor[1] == ajustes[parte]), "outra")
+        return escolha([*cores, ("Igual à barra", None)], atual, lambda valor: janela.pintar(**{parte: valor and valor[1]}), "cor")
 
     return controle
 
@@ -1043,11 +1058,33 @@ def outra_cor(janela, peca):
     escolhida = nucleo.escolher_cor(janela)
     if escolhida:
         peca.mostrar(None)
-        janela.pintar(cor=escolhida)
+        janela.pintar(cor=escolhida, da_foto=False)
+
+
+def controle_cor_da_foto(janela, diz):
+    def mudar(sim):
+        nova = {"da_foto": sim}
+        if sim:
+            nova["cor"] = nucleo.cor_da_foto(nucleo.foto_de_fundo())
+        janela.pintar(**nova)
+        GLib.idle_add(lambda: janela.refazer() and False)  # as bolinhas de cor
+
+    return interruptor(mudar, bool(janela.quer_cor().get("da_foto")))
 
 
 def controle_janelas(janela, diz):
     return escolha((("Escuras", False), ("Claras", True)), bool(janela.quer_cor().get("claro")), lambda claro: janela.pintar(claro=claro))
+
+
+def volta_do_fundo(janela, antes):
+    """antes: a foto que estava no fundo ("" se eram as ondas), a cor, e se ela vinha da foto."""
+    foto = antes.pop("foto")
+    if foto and os.path.exists(foto):
+        for chave in nucleo.fundos():
+            nucleo.xfconf("-c", "xfce4-desktop", "-p", chave, "-n", "-t", "string", "-s", foto)
+    quer = janela.quer_cor()
+    if not foto or any(quer.get(campo) != valor for campo, valor in antes.items()):
+        janela.pintar(ondas=not foto, lembrar=False, **antes)
 
 
 def controle_foto(destino, titulo):
@@ -1058,20 +1095,36 @@ def controle_foto(destino, titulo):
                 return os.path.exists(os.path.expanduser("~/.face"))
             if destino == "bloqueio":
                 return bool(nucleo.ler_ajustes().get("foto_bloqueio"))
-            return not all(nucleo.xfconf("-c", "xfce4-desktop", "-p", c).startswith(nucleo.PASTA + "/fundo-") for c in nucleo.fundos())
+            return bool(nucleo.foto_de_fundo())
+
+        def lembrar():
+            quer = janela.quer_cor()
+            janela.lembrar("Foto trocada", {"foto": nucleo.foto_de_fundo(), "cor": quer["cor"], "da_foto": bool(quer.get("da_foto"))},
+                           lambda antes: volta_do_fundo(janela, antes))
 
         def trocar():
-            if nucleo.trocar_foto(janela, destino, titulo):
-                janela.refazer({"bloqueio": "Pronto. A foto nova aparece quando você bloquear o notebook."}.get(destino, ""))
+            escolhida = nucleo.escolher_foto(janela, titulo)
+            if not escolhida:
+                return
+            if destino == "fundo":
+                lembrar()
+            if not nucleo.trocar_foto(janela, destino, escolhida):
+                janela.esquecer()
+                return
+            if destino == "fundo" and janela.quer_cor().get("da_foto"):
+                janela.pintar(lembrar=False, cor=nucleo.cor_da_foto(nucleo.foto_de_fundo()))
+            janela.refazer({"bloqueio": "Pronto. A foto nova aparece quando você bloquear o notebook."}.get(destino, ""))
+            janela.mostrar_volta()
 
         def tirar():
             if destino == "perfil":
                 nucleo.tirar_perfil()
             elif destino == "bloqueio":
                 nucleo.gravar(nucleo.AJUSTES, json.dumps(dict(nucleo.ler_ajustes(), foto_bloqueio=False)))
-                janela.pintar()
+                janela.pintar(lembrar=False)
             else:
-                janela.pintar(ondas=True)
+                lembrar()
+                janela.pintar(ondas=True, lembrar=False, da_foto=False)
             janela.refazer()
 
         minha = tem() and not (destino == "fundo" and janela.voltando_ondas)
@@ -1081,13 +1134,15 @@ def controle_foto(destino, titulo):
     return controle
 
 
-def pagina_cores(_):
+def pagina_cores(janela):
     abertura = nucleo.carregar_extra("abertura")
     return [
         Linha("cores", "Cor", "Barra, menu e fundo mudam juntos", "azul roxo rosa vermelho laranja verde tema", controle_cor("barra")),
         Linha("sol", "Janelas", "Claras de dia, escuras para descansar a vista", "tema escuro claro modo noturno preto branco contraste", controle_janelas),
         Linha("programas", "Cor dos programas e das pastas", "Se quiser diferente da barra", "tema janela amarelo ícone", abre=lambda j: j.ir("Programas e pastas")),
         Linha("foto", "Foto de fundo", "", "foto papel de parede área de trabalho imagem", controle_foto("fundo", "Foto de fundo")),
+        Linha("pincel", "Cor tirada da foto", "A barra, o menu e as janelas combinam com ela", "cor automática combinar foto papel de parede igual",
+              controle_cor_da_foto, aqui=bool(nucleo.foto_de_fundo()) and not janela.voltando_ondas),
         Linha("cadeado", "Foto da tela de bloqueio", "", "foto papel de parede senha imagem", controle_foto("bloqueio", "Foto da tela de bloqueio"),
               aqui=os.access(nucleo.BLOQUEIO, os.W_OK)),
         Linha("ligar", "Tela de ligar", "Foto e frase enquanto o notebook liga", "abertura logo iniciar", abre=lambda j: j.ir("Tela de ligar"),
@@ -1180,8 +1235,10 @@ def pagina_barra(janela):
               controle=lambda j, d: escolha([(nome, valor) for valor, nome in POSICAO.ESTILOS.items()], agora["barra"], lambda v: j.mudar_barra(estilo_barra=v))),
         Linha("tamanho", "Tamanho dos ícones", "Do menor para o maior", "dock grande pequeno aumentar",
               controle=lambda j, d: barrinha(1, len(POSICAO.TAMANHOS), 1, lambda v: j.mudar_barra(tamanho=int(v)), agora["tamanho"], parar=True)),
-        Linha("sumir", "Esconder sozinha", "Some quando uma janela precisa do lugar. Volta com o mouse no risquinho da beirada.", "dock sumir aparecer",
-              controle=lambda j, d: interruptor(lambda sim: j.mudar_barra(esconder_dock=sim, escolheu_esconder=True), agora["esconder"])),
+        Linha("sumir", "Esconder sozinha", "Ela volta com o mouse no risquinho da beirada",
+              "dock sumir aparecer sempre nunca tapa atrapalha",
+              controle=lambda j, d: escolha((("Nunca", 0), ("Se precisar", 1), ("Sempre", 2)), agora["esconder"],
+                                            lambda qual: j.mudar_barra(esconder_dock=qual, escolheu_esconder=True))),
         Linha("barra", "Arrumar a barra", "Se um pedaço dela sumiu ou saiu do lugar", "consertar voltar perdi tirou apagou menu relógio dock wi-fi som quebrou",
               controle=lambda j, d: acoes(("Arrumar", j.mudar_barra))),
     ]
@@ -1704,10 +1761,13 @@ PAGINAS = {
 }
 
 
+BOTAO_DA_CENTRAL = os.path.expanduser("~/.config/xfce4/panel/launcher-7/" + POSICAO.CENTRAL)
+
+
 def tem_novidade():
     """O atualizar.py põe um ponto no botão da central quando há versão nova. Olhar lá é mais rápido que carregar ele."""
     try:
-        with open(os.path.expanduser("~/.config/xfce4/panel/launcher-7/" + POSICAO.CENTRAL), encoding="utf-8") as arq:
+        with open(BOTAO_DA_CENTRAL, encoding="utf-8") as arq:
             return "/central-nova.svg" in arq.read()
     except OSError:
         return False
@@ -1743,8 +1803,9 @@ class Janela(Gtk.ApplicationWindow):
         self.connect("key-press-event", self._tecla)
         self.connect("size-allocate", self._mediu)
 
-        tudo = Gtk.Box()
-        self.add(tudo)
+        tudo, sobre = Gtk.Box(), Gtk.Overlay()
+        sobre.add(tudo)
+        self.add(sobre)
         self.lado = classe(caixa_em_pe(3), "lado")
         self.rolo_do_lado = Gtk.ScrolledWindow(propagate_natural_width=True)
         self.rolo_do_lado.add(self.lado)
@@ -1764,8 +1825,19 @@ class Janela(Gtk.ApplicationWindow):
         self.rolo.add(self.conteudo)
         folha.pack_start(self.rolo, True, True, 0)
         tudo.pack_start(folha, True, True, 0)
-        tudo.show_all()
+        self._volta, self._avisos = None, 0
+        self.aviso = Gtk.Revealer(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=8, transition_type=Gtk.RevealerTransitionType.CROSSFADE)
+        dentro = classe(Gtk.Box(spacing=16), "volta")
+        self.letreiro = rotulo("")
+        dentro.pack_start(self.letreiro, True, True, 0)
+        dentro.pack_start(acoes(("Desfazer", self.desfazer)), False, False, 0)
+        self.aviso.add(dentro)
+        sobre.add_overlay(self.aviso)
+        sobre.show_all()
         self.montar_lado()
+        # achou ou instalou versão nova: o pontinho ao lado de Atualizações acompanha o do botão da central
+        self.olho = Gio.File.new_for_path(BOTAO_DA_CENTRAL).monitor_file(Gio.FileMonitorFlags.NONE, None)
+        self.olho.connect("changed", lambda *_: tem_novidade() != self._novidade and self.montar_lado())
 
     def por_icone(self, nome):
         """O mesmo que set_icon_name, com os tamanhos já prontos (veja nucleo.guardada)."""
@@ -1858,7 +1930,7 @@ class Janela(Gtk.ApplicationWindow):
         self.alto.set_visible(self.estreita)
         if escrevendo:
             self.campo.grab_focus_without_selecting()
-        self.itens = {}
+        self.itens, self._novidade = {}, tem_novidade()
         for nome, pagina in PAGINAS.items():
             if pagina.icone:
                 item = classe(Gtk.Button(tooltip_text=nome if self.estreita else None), "item")
@@ -1867,7 +1939,7 @@ class Janela(Gtk.ApplicationWindow):
                 dentro.pack_start(desenho(pagina.icone), False, False, 0)
                 if not self.estreita:
                     dentro.pack_start(rotulo(nome), True, True, 0)
-                if nome == "Atualizações" and tem_novidade():
+                if nome == "Atualizações" and self._novidade:
                     dentro.pack_end(classe(Gtk.Label(label="●"), "novidade"), False, False, 0)
                 item.add(dentro)
                 item.connect("clicked", lambda _, n=nome: self.ir(n))
@@ -1914,7 +1986,10 @@ class Janela(Gtk.ApplicationWindow):
 
     # ---------- a folha ----------
     def cartao(self, linha, onde=""):
-        """onde: na busca, o nome da página fica no lugar da dica."""
+        """onde: na busca, o nome da página fica no lugar da dica. O que só mostra um valor mostra os dois, e clicar leva à página."""
+        so_mostra = onde and not linha.controle and not linha.abre
+        if so_mostra:
+            linha = dataclasses.replace(linha, abre=lambda janela: janela.ir(onde))
         corpo = Gtk.Box(spacing=14)
         if linha.imagem:
             icone = Gtk.Image.new_from_gicon(linha.imagem, Gtk.IconSize.LARGE_TOOLBAR)
@@ -1933,7 +2008,7 @@ class Janela(Gtk.ApplicationWindow):
             dica.set_text(" · ".join(parte for parte in (onde, texto) if parte))
             dica.set_visible(bool(onde or texto))
 
-        diz("" if onde else linha.dica)
+        diz("" if onde and not so_mostra else linha.dica)
         if linha.controle:
             controle = linha.controle(self, diz)
             if isinstance(controle, (Gtk.Switch, Gtk.Scale)):
@@ -2102,6 +2177,9 @@ class Janela(Gtk.ApplicationWindow):
             if evento.state & Gdk.ModifierType.CONTROL_MASK and evento.keyval == Gdk.KEY_f:
                 self.campo.grab_focus()
                 return True
+            if evento.state & Gdk.ModifierType.CONTROL_MASK and evento.keyval == Gdk.KEY_z and self.aviso.get_reveal_child():
+                self.desfazer()
+                return True
             return False
         if evento.keyval == Gdk.KEY_Escape:
             antes = self.pagina and PAGINAS[self.pagina].antes
@@ -2135,19 +2213,60 @@ class Janela(Gtk.ApplicationWindow):
         if self.quer_sair:
             if not self.segurar:
                 self.destroy()
-        elif not certo:
+        elif certo:
+            self.mostrar_volta()
+        else:
+            self._volta = None
             self.get_application().usar_paleta(self.quer_cor())  # volta para a cor que vale
             self.montar_lado()
             cheio = shutil.disk_usage(AQUI).free < 2e6  # sem espaço, nada mais muda no notebook
             self.refazer("O HD está cheio, por isso não mudou. Apague vídeos que não usa mais e esvazie a lixeira." if cheio
                          else "Não consegui mudar agora. Tente de novo daqui a pouco.")
 
+    # ---------- desfazer ----------
+    def lembrar(self, nome, antes, volta):
+        """Guarda como estava. volta: recebe o antes. Clicando rápido em várias, vale o que havia antes da primeira."""
+        if self._fazendo and self._volta and self._volta[0] == nome:
+            antes = dict(antes, **self._volta[1])
+        self._volta = (nome, antes, volta)
+        self._avisos += 1  # o relógio do aviso anterior não vale para este
+        self.aviso.set_reveal_child(False)
+
+    def esquecer(self):
+        self._volta = None
+        self.aviso.set_reveal_child(False)
+
+    def mostrar_volta(self):
+        """O botão Desfazer aparece quando a troca termina, e fica quinze segundos: em dez, quem parou para pensar perdeu."""
+        if not self._volta or self._fazendo:
+            return
+        self._avisos += 1
+        self.letreiro.set_text(self._volta[0])
+        self.aviso.set_reveal_child(True)
+        GLib.timeout_add_seconds(15, self.passou_a_hora, self._avisos)
+
+    def passou_a_hora(self, vez):
+        if vez == self._avisos:
+            self.esquecer()
+        return False
+
+    def desfazer(self):
+        if self.aviso.get_reveal_child():
+            (_, antes, volta), self._volta = self._volta, None
+            self.aviso.set_reveal_child(False)
+            volta(antes)
+            self.set_focus_visible(False)  # com Ctrl + Z o contorno do teclado ia para a primeira cor, e pareciam duas marcadas
+            self.refazer()
+
     def quer_cor(self):
         return dict(nucleo.ler_ajustes(), **self._cor)
 
-    def pintar(self, ondas=False, **mudou):
-        """mudou: cor, claro, programas ou pastas."""
-        claro = bool(self.quer_cor().get("claro"))
+    def pintar(self, ondas=False, lembrar=True, **mudou):
+        """mudou: cor, claro, programas, pastas ou da_foto."""
+        antes = self.quer_cor()
+        claro = bool(antes.get("claro"))
+        if mudou and lembrar:
+            self.lembrar("Cor trocada", {campo: antes.get(campo) for campo in mudou}, lambda antes: self.pintar(lembrar=False, **antes))
         self._cor.update(mudou)
         self.voltando_ondas = self.voltando_ondas or ondas
         quer = self.quer_cor()
@@ -2159,12 +2278,16 @@ class Janela(Gtk.ApplicationWindow):
     def quer_barra(self):
         return dict(zip(("posicao", "tamanho", "esconder", "barra"), POSICAO.escolha(dict(nucleo.ler_ajustes(), **self._barra))))
 
-    def mudar_barra(self, **mudou):
+    def mudar_barra(self, lembrar=True, **mudou):
         """mudou: os nomes com que o posicao.py guarda as escolhas. Quem mexe nos painéis é sempre ele."""
+        if mudou and lembrar:
+            era = self.quer_barra()
+            antes = {"posicao": era["posicao"], "tamanho": era["tamanho"], "estilo_barra": era["barra"], "esconder_dock": era["esconder"]}
+            self.lembrar("Barra trocada", {campo: antes.get(campo, True) for campo in mudou}, lambda antes: self.mudar_barra(lembrar=False, **antes))
         self._barra.update(mudou)
         quer = self.quer_barra()
         self.fazer("barra", [sys.executable, AQUI + "/posicao.py", "--aplicar", quer["posicao"], "--tamanho", str(quer["tamanho"]), "--barra", quer["barra"]]
-                   + (["--esconder", "sim" if quer["esconder"] else "nao"] if "escolheu_esconder" in self._barra else []))
+                   + (["--esconder", list(POSICAO.ESCONDER)[quer["esconder"]]] if "escolheu_esconder" in self._barra else []))
 
 
 class App(Gtk.Application):
@@ -2182,6 +2305,9 @@ class App(Gtk.Application):
     def usar_paleta(self, ajustes):
         TONS.update(nucleo.paleta(ajustes["cor"], bool(ajustes.get("claro"))))
         self.estilo.load_from_data(nucleo.pintar(CSS, TONS).encode())
+        if self.janela:  # a letra apagada da busca só troca de cor quando o texto dela muda
+            for texto in ("", self.janela.campo.get_placeholder_text()):
+                self.janela.campo.set_placeholder_text(texto)
 
     def mudou_letra(self):
         self.usar_paleta(self.janela.quer_cor() if self.janela else nucleo.ler_ajustes())

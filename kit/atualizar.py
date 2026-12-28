@@ -410,6 +410,7 @@ def relatorio():
         ("Kit", "versão %s, última conferida %s\nparte do sistema esperando senha: %s\n%s" % (
             instalada(), ler(CONFERIDO).get("versao", {}).get("numero", "nenhuma"), ", ".join(sistema_falta()) or "nenhuma",
             "\n".join(conteudo(REGISTRO).splitlines()[-10:]))),
+        ("Programas do kit que deram erro", "\n".join(conteudo(PASTA + "/erros.txt").splitlines()[-12:]) if os.path.exists(PASTA + "/erros.txt") else "nenhum"),
         ("Escolhas da pessoa", conteudo(os.path.expanduser("~/.config/kit-visual.json"))),
         ("Sistema", "%s\n%s\nligado há %s\n%s" % (
             next((linha for linha in conteudo("/etc/os-release").splitlines() if linha.startswith("PRETTY_NAME")), ""),
@@ -695,12 +696,12 @@ def pagina(central, voltar=None):
             if certo and sistema_falta() and depois["saida"]:
                 pedir_senha()
             elif certo and acao == "--voltar":  # sem isto a página só ofereceria a versão nova, como se nada tivesse acontecido
-                acabou(ultima["texto"] + " Feche esta janela e abra de novo para ver.")
+                acabou("Pronto! Voltou para a versão %d. Não precisa fazer mais nada." % instalada())
                 titulo.set_text("Versão de antes")
             elif certo:
                 if not sistema_falta():  # ela está vendo: não precisa do aviso da próxima vez
                     gravar(CONTADO, {"numero": instalada()})
-                acabou(None if sistema_falta() else ultima["texto"] + " Feche esta janela e abra de novo para ver.")
+                acabou(None if sistema_falta() else "Pronto! Agora é a versão %d. Não precisa fazer mais nada." % instalada())
             else:
                 acabou(ultima["texto"] or "Não deu certo. Está tudo como antes.")
 

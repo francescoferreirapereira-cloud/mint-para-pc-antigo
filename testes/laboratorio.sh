@@ -17,12 +17,14 @@ if [ ! -e "$R/pronto" ]; then
     apt-get install -y --no-install-recommends locales dbus-x11 xvfb xdotool imagemagick wmctrl x11-utils x11-xserver-utils x11-apps \
     xfce4-session xfce4-panel xfwm4 xfdesktop4 xfce4-settings xfconf thunar mousepad xfce4-terminal xfce4-docklike-plugin \
     xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-power-manager xfce4-power-manager-plugins xfce4-screenshooter \
-    xfce4-taskmanager xfce4-notifyd xsct pulseaudio-utils python3-gi gir1.2-gtk-3.0 librsvg2-common yaru-theme-icon \
+    xfce4-taskmanager xfce4-notifyd xsct pulseaudio-utils python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0 librsvg2-common yaru-theme-icon \
     adwaita-icon-theme fonts-ubuntu xdg-user-dirs xdg-utils openssh-client pkexec polkitd sudo procps lightdm lightdm-gtk-greeter light-locker network-manager libglib2.0-bin libasound2t64'
   sed -i 's/^# *pt_BR.UTF-8/pt_BR.UTF-8/' "$R/etc/locale.gen"; chroot "$R" locale-gen >/dev/null
   chroot "$R" useradd -m -u 1097 -s /bin/bash -c Maria maria
   touch "$R/pronto"
 fi
+# um laboratório antigo não tinha o GTK 4, e escondeu um programa que pegava o Gdk errado
+[ -e "$R/usr/lib/x86_64-linux-gnu/girepository-1.0/Gtk-4.0.typelib" ] || { echo "Falta um pacote: sudo chroot $R apt-get install gir1.2-gtk-4.0"; exit 1; }
 # os temas do Mint não existem no Ubuntu: põe uns de mentira, só para conferir se as cores são trocadas
 for t in Blue Purple; do [ -d "$R/usr/share/themes/Mint-Y-Dark-$t" ] || { mkdir -p "$R/usr/share/themes/Mint-Y-Dark-$t/gtk-3.0"
   printf '.background { background-color: #2e2e33; color: #dadada; }\n' > "$R/usr/share/themes/Mint-Y-Dark-$t/gtk-3.0/gtk.css"; }; done

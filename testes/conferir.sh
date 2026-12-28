@@ -20,6 +20,7 @@ publica 3; printf x >> "$W/srv/kit-3.zip"; recusa "pacote trocado é recusado" "
 publica 3; sed -i 's/teste/outro/' "$W/srv/versao.json"; recusa "dados trocados são recusados" "não foi assinado"
 assinante outra > "$W/pub/kit/chave"; CHAVE="$W/outra" publica 3; assinante chave > "$W/pub/kit/chave"; recusa "outra chave é recusada" "não foi assinado"
 cp "$W/pub/kit/seguranca.py" "$W/bom"; echo 'raise RuntimeError("teste")' >> "$W/pub/kit/seguranca.py"; publica 3; cp "$W/bom" "$W/pub/kit/seguranca.py"; recusa "versão que não abre é recusada" "não passou no teste"
+cp "$W/pub/kit/procurar.py" "$W/bom"; sed -i '/require_version("Gdk"/d' "$W/pub/kit/procurar.py"; publica 3; cp "$W/bom" "$W/pub/kit/procurar.py"; recusa "e a que só não abre onde também existe o GTK 4" "não passou no teste"
 cp "$W/pub/kit/montar-visual.sh" "$W/bom"; sed -i 's/^# ---------- 7\. .*/exit 1/' "$W/pub/kit/montar-visual.sh"; publica 3; espera "versão que falha volta sozinha" 2 "$(instala)"; inteiro "4 depois das tentativas" 2
 cp "$W/bom" "$W/pub/kit/montar-visual.sh"; sed -i 's/^# ---------- 8\. .*/ligar_painel(){ :; }; parar_painel/' "$W/pub/kit/montar-visual.sh"; publica 3; cp "$W/bom" "$W/pub/kit/montar-visual.sh"
 espera "versão que deixa sem barra volta sozinha" 2 "$(instala)"; inteiro "4 depois de ficar sem barra" 2

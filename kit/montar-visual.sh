@@ -77,7 +77,7 @@ if [ "${1:-}" = "--desfazer" ]; then
   grep -qs "^X-Kit-Visual=" "$INICIO/blueman.desktop" && guardar "$INICIO/blueman.desktop"
   python3 -I "$PASTA/escritorio.py" --desfazer || echo "O LibreOffice está aberto: os ajustes dele ficaram como estão."
   pkill -u "$EU" -f "$PASTA/(ao-passar|atualizar).py" # o segundo é o que espera dois minutos para procurar versão nova
-  for a in "$APPS/$ID" "$APPS"/kit-{powerpoint-online,word-online,youtube-site,lixeira,fotos} "$APPS"/kit-ajuste-{som,tela,rede,cores,conta,atualizar} "$APPS/kit-programa-do-windows"; do guardar "$a.desktop"; done
+  for a in "$APPS/$ID" "$APPS"/kit-{powerpoint-online,word-online,youtube-site,lixeira,fotos,procurar} "$APPS"/kit-ajuste-{som,tela,rede,cores,conta,atualizar} "$APPS/kit-programa-do-windows"; do guardar "$a.desktop"; done
   for a in "$AQUI"/icones/menu/*.svg; do guardar "$ICONES/${a##*/}"; done
   for a in firefox thunar mintinstall xfce-settings-manager xfce4-screenshooter libreoffice-{writer,calc,impress} org.x.editor xed org.xfce.mousepad; do # só os que o kit criou
     grep -qs "^X-Kit-Visual=" "$APPS/$a.desktop" && guardar "$APPS/$a.desktop"; done
@@ -122,7 +122,7 @@ if [ "$AQUI" != "$PASTA/versoes/$N" ]; then # guarda esta versão inteira, para 
   tar -C "$AQUI" --exclude=./fotos --exclude=./PROMPT.txt --exclude=__pycache__ -cf - . | tar -C "$T" -xf - || { echo "Não consegui guardar a versão. Parei aqui."; exit 1; }
   [ -e "$PASTA/versoes/$N" ] && mv -T -- "$PASTA/versoes/$N" "$PASTA/versoes/.velha-$N-$(date +%Y%m%d-%H%M%S)"
   mv -T -- "$T" "$PASTA/versoes/$N"; fi
-for a in icones ligeiro.py janelas.py central-rapida.py configuracoes.py posicao.py tema.py seguranca.py atualizar.py abertura.py ao-passar.py abrir-site.py tirar-print.py escritorio.py programa-do-windows.py chave; do # troca inteiro de uma vez: falta de luz não deixa arquivo pela metade
+for a in icones ligeiro.py janelas.py procurar.py central-rapida.py configuracoes.py posicao.py tema.py seguranca.py atualizar.py abertura.py ao-passar.py abrir-site.py tirar-print.py escritorio.py programa-do-windows.py chave; do # troca inteiro de uma vez: falta de luz não deixa arquivo pela metade
   [ -d "$AQUI/$a" ] && { cp -r "$AQUI/$a" "$PASTA/"; continue; }
   [ -e "$AQUI/$a" ] && cp "$AQUI/$a" "$PASTA/$a.novo" && mv -f -- "$PASTA/$a.novo" "$PASTA/$a"; done
 mkdir -p "$ICONES"; cp "$AQUI"/icones/menu/*.svg "$ICONES/" # os desenhos do rodapé do menu
@@ -207,6 +207,7 @@ simples libreoffice-impress "LibreOffice Impress" - "powerpoint;slides;apresenta
 for a in org.x.editor xed org.xfce.mousepad; do simples $a "Editor de texto" - "bloco de notas;notepad;anotações;lembrete;txt"; done
 IMAGENS="$(xdg-user-dir PICTURES 2>/dev/null)"
 [ -d "$IMAGENS" ] && atalho kit-fotos "Fotos" "thunar \"$IMAGENS\"" folder-pictures Graphics "imagens;galeria;prints;figuras" true
+atalho kit-procurar "Procurar arquivos" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/procurar.py" "$(icone procurar)" Utility "achar;buscar;busca;perdi;sumiu;arquivo;documento;foto;trabalho;música" true
 simples mintinstall "Programas" "$(icone programas mintinstall)" "loja;instalar;baixar;aplicativo;desinstalar"
 simples xfce4-screenshooter "Tirar print" - "captura;tela;foto;recorte"
 # a janela de Configurações é a do kit. A do Mint continua no sistema e volta com --desfazer
@@ -241,6 +242,8 @@ wm button_layout string "|HMC"; wm title_alignment string left; wm workspace_cou
 wm wrap_windows bool false          # arrastar até a beirada encaixa a janela na metade
 por thunar /misc-status-bar-active-info uint 45 # rodapé das pastas: diz quantos estão ocultos (contava junto, e o número não batia) e sem os bytes
 por thunar /misc-file-size-binary bool false    # tamanhos em GB, como vem escrito no pen drive
+por thunar /misc-window-title-style string THUNAR_WINDOW_TITLE_STYLE_FOLDER_NAME_WITHOUT_THUNAR_SUFFIX # "Documentos", e não "Documentos - Thunar"
+por thunar /last-location-bar string ThunarLocationButtons # no alto da pasta, botões "maria", "Documentos", "Escola", e não "/home/maria/Documentos/Escola"
 # a janela de Salvar abria mais alta que a tela e escondia os botões. O GTK só usa o tamanho guardado se a posição
 # também estiver guardada. Se ela já escolheu um tamanho que cabe, fica o dela
 S=org.gtk.Settings.FileChooser
@@ -254,7 +257,7 @@ PRINT="/usr/bin/python3 -I $PASTA/tirar-print.py"
 tecla "Print" "$PRINT -f"; tecla "<Alt>Print" "$PRINT -w"; tecla "<Shift>Print" "$PRINT -r"; tecla "<Super>Print" "$PRINT -f"; tecla "<Shift><Super>s" "$PRINT -r"
 FECHAR="/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py \"Fechar programa travado\""
 tecla "<Primary><Alt>Delete" "$FECHAR"; tecla "<Primary><Shift>Escape" "$FECHAR"; tecla "<Super>e" "thunar"; tecla "<Super>l" "xflock4"
-tecla "<Super>a" "gapplication launch $ID"; tecla "<Super>i" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py"
+tecla "<Super>s" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/procurar.py"; tecla "<Super>a" "gapplication launch $ID"; tecla "<Super>i" "/usr/bin/python3 -I $PASTA/ligeiro.py $PASTA/configuracoes.py"
 janela(){ # tecla, ação. Com duas teclas na mesma ação o Xfce só obedece uma, então as outras saem. O menu na tecla Windows é do ao-passar.py
   local c=xfce4-keyboard-shortcuts p dela; dela="$(xfconf-query -c $c -p "/xfwm4/custom/$1" 2>/dev/null)"
   [ -n "$ATUALIZAR" ] && [ -n "$dela" ] && [ "$dela" != "$2" ] && return 0 # a pessoa usa esta tecla para outra coisa

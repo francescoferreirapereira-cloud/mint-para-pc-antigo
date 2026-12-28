@@ -67,12 +67,18 @@ def para_hex(rgb):
     return "#%02x%02x%02x" % tuple(round(255 * max(0, min(1, c))) for c in rgb)
 
 
+def sem_oliva(cor):
+    """Amarelo escurecido vira verde-oliva, e a barra é sempre escura: puxa o amarelo para o dourado."""
+    matiz, luz, forca = colorsys.rgb_to_hls(*(int(cor[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    return para_hex(colorsys.hls_to_rgb(0.117, luz, forca)) if 0.117 < matiz < 0.17 else cor
+
+
 def paleta(cor, claras=False):
     """Monta todos os tons a partir de uma cor, sempre com letra legível. claras: para a janela de Configurações quando
     as janelas são claras; a barra, o menu e a central são sempre escuros."""
     rgb = [int(cor[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     matiz, luz, forca = colorsys.rgb_to_hls(*rgb)
-    luz = max(luz, 0.30)
+    luz = max(luz, 0.40)  # mais escuro que isto, o que está marcado fica igual ao que não está
     while 1.05 / (claridade(colorsys.hls_to_rgb(matiz, luz, forca)) + 0.05) < 4.6 and luz > 0.05:
         luz -= 0.01
     fator = min(1.0, forca / 0.55)
@@ -121,6 +127,7 @@ window.central { background-color: transparent; }
 .central-caixa scale trough { background-image: none; background-color: {trilho}; border: none;
   border-radius: 4px; min-height: 6px; box-shadow: none;
   outline-color: {texto}; outline-style: solid; outline-width: 2px; outline-offset: 6px; -gtk-outline-radius: 9px; }
+.central-caixa scale value { color: {texto2}; font-size: 12px; margin-left: 10px; }
 .central-caixa scale highlight { background-image: none; background-color: {claro}; border: none; border-radius: 4px; }
 .central-caixa scale slider { background-image: none; background-color: {claro}; border: none; box-shadow: none;
   min-width: 16px; min-height: 16px; margin: -5px; border-radius: 9px; }
@@ -304,7 +311,7 @@ def primeiro(*opcoes):
 
 def ler_ajustes():
     """Escolhas salvas. Completa o que faltar, sem jogar fora o que as outras páginas guardaram.
-    programas e pastas: variante do Mint-Y, ou None para acompanhar a cor da barra."""
+    programas e pastas: variante do Mint-Y, ou None para acompanhar a cor da barra. da_foto: a cor acompanha a foto de fundo."""
     dados = {"cor": COR_PADRAO, "claro": False, "programas": None, "pastas": AMARELO}
     try:
         with open(AJUSTES) as arq:
@@ -401,7 +408,7 @@ def aplicar_cor(cor, claro=False, forcar_fundo=False, largura=1366, altura=768, 
     for chave in fundos():
         if forcar_fundo or xfconf("-c", "xfce4-desktop", "-p", chave).startswith(PASTA + "/fundo-"):
             xfconf("-c", "xfce4-desktop", "-p", chave, "-n", "-t", "string", "-s", fundo)
-    for velho in glob.glob(PASTA + "/fundo-*.png") + (glob.glob(PASTA + "/foto-*.jpg") if forcar_fundo else []):
+    for velho in glob.glob(PASTA + "/fundo-*.png"):
         if velho != fundo:
             os.remove(velho)
     # 3. programas e pastas: a cor que a pessoa escolheu para eles, ou a variante do Mint-Y mais parecida com a da barra
@@ -445,6 +452,31 @@ def fundos():
                      for n in range(tela.get_n_monitors() if tela else 0)}
 
 
+def foto_de_fundo():
+    """O caminho da foto que a pessoa pôs no fundo, ou "" se são as ondas do kit."""
+    usadas = {xfconf("-c", "xfce4-desktop", "-p", chave) for chave in fundos()} - {""}
+    return next((foto for foto in sorted(usadas) if not foto.startswith(PASTA + "/fundo-")), "")
+
+
+def cor_da_foto(caminho):
+    """A cor que mais chama atenção numa foto. Cinza, preto e branco não contam; sem mais nada, vale o grafite."""
+    foto = GdkPixbuf.Pixbuf.new_from_file_at_scale(caminho, 64, 64, True)
+    pontos, linha, canais = foto.get_pixels(), foto.get_rowstride(), foto.get_n_channels()
+    faixas = [[0, 0, 0] for _ in range(24)]  # a roda das cores em 24 pedaços: peso, matiz e força somados
+    for y in range(foto.get_height()):
+        for x in range(y * linha, y * linha + foto.get_width() * canais, canais):
+            matiz, luz, forca = colorsys.rgb_to_hls(*(ponto / 255 for ponto in pontos[x:x + 3]))
+            peso = forca * (1 - abs(2 * luz - 1))
+            if peso > 0.1:
+                faixa = faixas[int(matiz * 24) % 24]
+                for n, valor in enumerate((peso, peso * (matiz % 1), peso * forca)):
+                    faixa[n] += valor
+    peso, matiz, forca = max(faixas)
+    if peso < 0.01 * foto.get_width() * foto.get_height():
+        return CORES[-1][1]
+    return sem_oliva(para_hex(colorsys.hls_to_rgb(matiz / peso, 0.46, min(0.75, max(0.42, 1.25 * forca / peso)))))
+
+
 def tamanho_da_tela():
     tela = Gdk.Display.get_default()
     monitor = tela and (tela.get_primary_monitor() or tela.get_monitor(0))
@@ -454,8 +486,9 @@ def tamanho_da_tela():
     return area.width * escala, area.height * escala
 
 
-def ajustar_foto(origem, largura, altura):
-    """Abre a foto, corrige a rotação do celular, recorta no centro e reduz para o tamanho pedido."""
+def ajustar_foto(origem, largura, altura, inteira=False):
+    """Abre a foto, corrige a rotação do celular, enche o tamanho pedido e corta o que sobra. inteira: a que perderia mais de
+    um terço (foto em pé, por exemplo) aparece toda, no meio, com ela mesma borrada em volta."""
     _, larg, alt = GdkPixbuf.Pixbuf.get_file_info(origem)
     if larg > 0 and alt > 0:  # já abre pequena: foto de celular inteira gastaria memória demais
         lado = 2 * max(largura, altura)
@@ -464,11 +497,22 @@ def ajustar_foto(origem, largura, altura):
     else:
         foto = GdkPixbuf.Pixbuf.new_from_file(origem)
     foto = foto.apply_embedded_orientation() or foto
-    fator = max(largura / foto.get_width(), altura / foto.get_height())
+    larg, alt, liso = foto.get_width(), foto.get_height(), GdkPixbuf.InterpType.BILINEAR
+    fator, caber = max(largura / larg, altura / alt), min(largura / larg, altura / alt)
     final = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, largura, altura)
     final.fill(0xffffffff)  # parte transparente da foto vira branco
-    foto.composite(final, 0, 0, largura, altura, (largura - foto.get_width() * fator) / 2,
-                   (altura - foto.get_height() * fator) / 2, fator, fator, GdkPixbuf.InterpType.BILINEAR, 255)
+    foto.composite(final, 0, 0, largura, altura, (largura - larg * fator) / 2,
+                   (altura - alt * fator) * (0.5 if larg >= alt else 0.3), fator, fator, liso, 255)  # em pé, o rosto fica mais no alto
+    if inteira and caber < fator * 2 / 3:
+        for lado in (96, 24, 96):  # borrar = encolher muito e esticar
+            final = final.scale_simple(max(1, lado * largura // altura), lado, liso)
+        final = final.scale_simple(largura, altura, liso)
+        sombra = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, largura, altura)
+        sombra.fill(0x00000050)  # a volta mais escura faz a foto aparecer
+        sombra.composite(final, 0, 0, largura, altura, 0, 0, 1, 1, GdkPixbuf.InterpType.NEAREST, 255)
+        dela, delas = min(largura, round(larg * caber)), min(altura, round(alt * caber))
+        x, y = (largura - dela) // 2, (altura - delas) // 2
+        foto.composite(final, x, y, dela, delas, x, y, caber, caber, liso, 255)
     return final
 
 
@@ -480,7 +524,7 @@ def usar_foto(destino, origem):
         gravar(rosto, foto.save_to_bufferv("png", [], [])[1])
         conta("SetIconFile", rosto)
         return
-    foto = ajustar_foto(origem, *tamanho_da_tela())
+    foto = ajustar_foto(origem, *tamanho_da_tela(), inteira=True)
     ajustes = ler_ajustes()
     if destino == "bloqueio":
         gravar(BLOQUEIO + "/fundo.png", foto.save_to_bufferv("png", [], [])[1])
@@ -488,10 +532,11 @@ def usar_foto(destino, origem):
     else:
         novo = os.path.join(PASTA, "foto-%d.jpg" % time.time())  # nome novo, senão o Xfce não percebe a troca
         gravar(novo, foto.save_to_bufferv("jpeg", ["quality"], ["92"])[1])
+        antes = foto_de_fundo()
         for chave in fundos():
             xfconf("-c", "xfce4-desktop", "-p", chave, "-n", "-t", "string", "-s", novo)
         for velha in glob.glob(PASTA + "/foto-*.jpg"):
-            if velha != novo:
+            if velha not in (novo, antes):  # a de antes fica, para o Desfazer
                 os.remove(velha)
     gravar(AJUSTES, json.dumps(ajustes))
 
@@ -546,11 +591,8 @@ def escolher_foto(janela, titulo):
     return escolhida
 
 
-def trocar_foto(janela, destino, titulo):
+def trocar_foto(janela, destino, escolhida):
     """destino: fundo, bloqueio ou perfil. Diz se trocou."""
-    escolhida = escolher_foto(janela, titulo)
-    if not escolhida:
-        return False
     try:
         usar_foto(destino, escolhida)
         return True
@@ -570,7 +612,7 @@ def escolher_cor(janela):
     atual.parse(ler_ajustes()["cor"])
     caixa.set_rgba(atual)
     escolhida = caixa.get_rgba() if caixa.run() == Gtk.ResponseType.OK else None
-    nova = escolhida and para_hex((escolhida.red, escolhida.green, escolhida.blue))
+    nova = escolhida and sem_oliva(para_hex((escolhida.red, escolhida.green, escolhida.blue)))
     caixa.destroy()
     return nova
 
@@ -578,7 +620,7 @@ def escolher_cor(janela):
 def comando_da_cor(ajustes, ondas=False):
     """Pintar tudo leva um instante, então é outro processo que faz."""
     return [sys.executable, os.path.abspath(__file__), "--cor", ajustes["cor"], "--painel"] \
-        + ["--claro"] * bool(ajustes.get("claro")) + ["--fundo"] * bool(ondas) \
+        + ["--claro"] * bool(ajustes.get("claro")) + ["--fundo"] * bool(ondas) + ["--da-foto"] * bool(ajustes.get("da_foto")) \
         + [pedaco for parte in ("programas", "pastas") for pedaco in ("--" + parte, "igual" if ajustes[parte] is None else ajustes[parte])]
 
 
@@ -765,7 +807,8 @@ class Central(Gtk.ApplicationWindow):
         rotulo = Gtk.Label(label=nome, xalign=0)
         rotulo.set_size_request(50, -1)
         escala = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, minimo, 100, 5)
-        escala.set_draw_value(False)
+        escala.set_value_pos(Gtk.PositionType.RIGHT)
+        escala.connect("format-value", lambda _, agora: "%d%%" % agora)
         escala.set_hexpand(True)
         rotulo.set_mnemonic_widget(escala)
         escala.get_accessible().set_name(nome)
@@ -1118,7 +1161,7 @@ def provar():
     if not Central(aplicativo).atualizar:
         print("Não abriu: atualizar")
         return 1
-    return subprocess.run([sys.executable, AO_LADO + "/configuracoes.py", "--provar"], check=False).returncode
+    return any(subprocess.run([sys.executable, "%s/%s.py" % (AO_LADO, nome), "--provar"], check=False).returncode for nome in ("configuracoes", "procurar"))
 
 
 def principal(args):
@@ -1132,6 +1175,7 @@ def principal(args):
         return 1
     partes = {nome: None if args[args.index("--" + nome) + 1] == "igual" else args[args.index("--" + nome) + 1]
               for nome in ("programas", "pastas") if "--" + nome in args}
+    partes["da_foto"] = "--da-foto" in args
     posicao = carregar_extra("posicao")
     with posicao.uma_por_vez() if posicao else contextlib.nullcontext():  # cor e posição mexem na mesma barra
         aplicar_cor(cor, "--claro" in args, "--fundo" in args, *tamanho_da_tela(), partes)

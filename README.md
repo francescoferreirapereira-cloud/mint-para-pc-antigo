@@ -12,10 +12,12 @@ Ele foi feito pensando num notebook de 2012, com 4 GB de memória e HD comum. Tu
 - Barra em cima e programas numa dock, ou tudo embaixo igual ao Windows. Você escolhe o lugar, o tamanho e a cor.
 - Menu com busca, central rápida (Wi-Fi, som, brilho, luz noturna, desligar) e uma janela de Configurações com tudo num lugar só.
 - Botão direito na área de trabalho para trocar o papel de parede.
+- A cor pode sair sozinha da sua foto de fundo. Trocou e não gostou? Aparece o botão Desfazer.
 - As teclas que você já conhece: Windows abre o menu, Windows + setas encaixa a janela, Print tira foto da tela, Windows + Shift + S recorta um pedaço.
 
 **Dia a dia**
 - YouTube, Word e PowerPoint da internet na dock. Se já estiverem abertos, o ícone volta para a mesma aba.
+- Perdeu um arquivo? **Procurar arquivos**, no menu, olha nas pastas, nos pen drives e até na lixeira.
 - LibreOffice salva direto nos formatos do Word, do Excel e do PowerPoint.
 - Programa travou? Ctrl + Alt + Del mostra uma lista simples com o botão Fechar.
 - Volume separado para cada programa.

@@ -17,7 +17,7 @@ Para desfazer tudo, vá de trás para a frente: 5, 4, 3, 2, 1. Antes deles, a te
 Nenhum apaga arquivo: o que sai vai para uma pasta de cópia. Nenhum mexe em GRUB, fstab ou BIOS.
 
 O QUE TEM
-ligeiro.py           abre os programas do kit sem o Python traduzir tudo de novo a cada vez
+ligeiro.py           abre os programas do kit sem o Python traduzir tudo de novo a cada vez. Se um não abre, avisa e anota em erros.txt
 central-rapida.py    o painel do botão da direita da barra; só liga quando é chamado
 configuracoes.py     a janela de Configurações, com tudo num lugar só e busca (menu ou tecla Windows + I)
 posicao.py           posição, tamanho e itens da barra e da dock (é o único lugar)
@@ -28,6 +28,7 @@ atualizar.py         a página Atualizações: procura, confere a assinatura, in
 abertura.py          a página Tela de ligar: a foto e a frase de quando o notebook liga (só entra se a pessoa pedir)
 ao-passar.py         abre a central quando o mouse para em cima do botão, e o menu com a tecla Windows
 janelas.py           as janelas abertas, para a página Fechar programa travado (Ctrl + Alt + Del)
+procurar.py          acha arquivos pelo nome, a partir do menu, e devolve os da lixeira: lê os nomes na hora de abrir e não guarda lista nenhuma
 abrir-site.py        os ícones do YouTube, Word e PowerPoint: vão para a aba que já está aberta
 tirar-print.py       as teclas de print: copia, guarda em Imagens, na pasta Prints, e avisa
 escritorio.py        LibreOffice sem telas de boas-vindas, salvando no formato do Word, Excel e PowerPoint e com botões que aparecem no escuro

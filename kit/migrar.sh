@@ -54,4 +54,18 @@ if [ "$1" -lt 7 ]; then
   if grep -qs '^0x8086$' /sys/class/drm/card*/device/vendor && [ "$(xfconf-query -c xfwm4 -p /general/vblank_mode 2>/dev/null)" = auto ]; then
     xfconf-query -c xfwm4 -p /general/vblank_mode -s xpresent; fi
 fi
+if [ "$1" -lt 8 ]; then
+  B=/plugins/plugin-1
+  # o que o menu oferece quando não acha programa: entra "Procurar nos meus arquivos". Só se ainda era o do kit
+  [ "$(xfconf-query -c xfce4-panel -p $B/search-actions 2>/dev/null)" = 2 ] && [ "$(xfconf-query -c xfce4-panel -p $B/search-actions/action-1/name 2>/dev/null)" = "Procurar no YouTube" ] &&
+    xfconf-query -c xfce4-panel -p $B/search-actions -r -R
+  # e "Procurar arquivos" entra no fim dos fixados, sem mexer nos da pessoa
+  mapfile -t F < <(xfconf-query -c xfce4-panel -p $B/favorites 2>/dev/null | sed 1,2d)
+  if [ "${#F[@]}" -gt 0 ] && ! printf '%s\n' "${F[@]}" | grep -qx kit-procurar.desktop; then
+    todos=(); for f in "${F[@]}" kit-procurar.desktop; do todos+=(-t string -s "$f"); done
+    xfconf-query -c xfce4-panel -p $B/favorites -a "${todos[@]}"; fi
+  # o menu ficou mais largo, para caberem todos os fixados, e cresce com as letras. Se a pessoa já puxou a beirada dele, fica o dela
+  largo="$(xfconf-query -c xfce4-panel -p $B/menu-width 2>/dev/null)"
+  if [ -z "$largo" ] || [ "$largo" = 680 ]; then for lado in width height; do xfconf-query -c xfce4-panel -p $B/menu-$lado -r 2>/dev/null; done; fi
+fi
 exit 0

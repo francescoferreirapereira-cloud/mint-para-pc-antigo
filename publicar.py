@@ -21,7 +21,7 @@ import zipfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 KIT, PUBLICADO = AQUI + "/kit", AQUI + "/publicado"
 PRECISA = ("montar-visual.sh", "migrar.sh", "central-rapida.py", "configuracoes.py", "posicao.py", "seguranca.py", "atualizar.py", "chave", "icones/menu.svg", "icones/central-nova.svg",
-           "atualizador/kit-sistema", "atualizador/instalar-atualizador.sh", "desempenho/instalar-desempenho.sh", "desempenho/62-kit-pendrive.rules", "ligeiro.py", "janelas.py",
+           "atualizador/kit-sistema", "atualizador/instalar-atualizador.sh", "desempenho/instalar-desempenho.sh", "desempenho/62-kit-pendrive.rules", "ligeiro.py", "janelas.py", "procurar.py",
            "desempenho/ligar/instalar-ligar.sh", "desempenho/ligar/entrar-sem-esperar-rede.service", "desempenho/ligar/kit-ligar-guarda", "desempenho/ligar/kit-adiantar", "desempenho/ligar/vez",
            "desempenho/medir/instalar-medir.sh", "desempenho/medir/kit-medir-ligada", "desempenho/fundo/instalar-fundo.sh", "desempenho/fundo/kitfundo.slice",
            "tela-de-bloqueio/instalar-bloqueio.sh", "tela-de-bloqueio/tela.py", "tela-de-bloqueio/kit-tela", "tema.py", "seguranca/instalar-seguranca.sh", "seguranca/policies.json",
@@ -94,6 +94,8 @@ def principal():
         sys.exit("Falta o ssh-keygen: instale o openssh-client.")
     if not pedido.chave or not pedido.novidade:
         args.error("preciso da --chave e de pelo menos uma --novidade")
+    if len(pedido.novidade) > 6:
+        args.error("a tela só mostra 6 novidades: junte ou tire alguma")
     antes = 0
     if os.path.exists(PUBLICADO + "/versao.json"):
         with open(PUBLICADO + "/versao.json", encoding="utf-8") as arq:
