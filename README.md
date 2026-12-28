@@ -42,6 +42,10 @@ Ele foi feito pensando num notebook de 2012, com 4 GB de memória e HD comum. Tu
 | **Tela de bloqueio** | **Tela de senha** |
 | ![Tela de bloqueio com a hora](fotos/bloqueio.jpg) | ![Tela de senha](fotos/senha.jpg) |
 
+## Manual para quem usa
+
+Vai dar o computador para alguém que nunca usou Linux? O **[manual](MANUAL.md)** explica o dia a dia sem palavra técnica, com fotos: abrir programas, Wi-Fi, trabalhos da escola, prints, atualizar e o que fazer quando algo trava. Para ler no celular ou imprimir, baixe o [PDF](manual.pdf).
+
 ## O que você precisa
 
 - [Linux Mint 27 **Xfce**](https://www.linuxmint.com/download.php) já instalado. É a única versão em que o kit foi testado. Cinnamon e MATE não servem.
